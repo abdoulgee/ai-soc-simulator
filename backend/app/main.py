@@ -31,6 +31,7 @@ from app.engine.actions import create_catalogue
 from app.engine.exercise_store import ExerciseStore
 from app.engine.orchestrator import ExerciseOrchestrator
 from app.engine.scenario_registry import ScenarioRegistry
+from app.services.correlation import CorrelationService
 from app.services.exercises import ExerciseService
 from app.services.system import SystemService
 from app.services.wazuh import WazuhService
@@ -62,6 +63,7 @@ def create_app(
         store = ExerciseStore(database)
         orchestrator = ExerciseOrchestrator(store, actions)
         app.state.exercise_service = ExerciseService(store, orchestrator, scenarios, wazuh_service)
+        app.state.correlation_service = CorrelationService(store, actions, wazuh_service)
         app.state.wazuh_service = wazuh_service
         app.state.system_service = SystemService(settings, database, wazuh_service, utc_now())
         await run_in_threadpool(_audit, database, "application.started")

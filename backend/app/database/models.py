@@ -3,7 +3,17 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Dialect, ForeignKey, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    Dialect,
+    ForeignKey,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    true,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -95,6 +105,12 @@ class Exercise(Base):
     approval_mode: Mapped[str] = mapped_column(String(20))  # "automatic" or "manual"
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)
     # When the user confirmed activity on the local computer. Null for synthetic scenarios.
+    # The Wazuh agent on the local computer when the exercise started. Null for synthetic scenarios.
+    agent_id: Mapped[str | None] = mapped_column(String(20))
+    agent_name: Mapped[str | None] = mapped_column(String(128))
+    alerts_checked_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # False when the last search stopped at the limit before it had seen every alert.
+    alerts_complete: Mapped[bool] = mapped_column(default=True, server_default=true())
     authorised_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -123,3 +139,22 @@ class SimulationAction(Base):
     proposed_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class ExerciseAlert(Base):
+    """A copy of a Wazuh alert that belongs to an exercise. ``source`` is never modified."""
+
+    __tablename__ = "exercise_alerts"
+    __table_args__ = (
+        UniqueConstraint("exercise_id", "index_name", "document_id", name="uq_exercise_alert"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id", ondelete="CASCADE"))
+    index_name: Mapped[str] = mapped_column(String(128))
+    document_id: Mapped[str] = mapped_column(String(512))
+    alert_time: Mapped[datetime] = mapped_column(UtcDateTime)
+    confidence: Mapped[str] = mapped_column(String(10))
+    reasons: Mapped[list[str]] = mapped_column(JSON)
+    source: Mapped[dict[str, Any]] = mapped_column(JSON)
+    found_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)

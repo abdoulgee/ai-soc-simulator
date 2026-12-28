@@ -15,7 +15,7 @@ from app.engine.action_catalog import ActionCatalogue, ActionFailed
 from app.engine.actions import create_catalogue
 from app.engine.lifecycle import TRANSITIONS, can_change
 from app.main import create_app
-from app.schemas.wazuh import ConnectionCheck
+from app.schemas.wazuh import ConnectionCheck, LocalEndpoint
 from app.services.wazuh import WazuhService
 from tests.conftest import BASE_URL
 from tests.test_scenarios import NATIVE, SYNTHETIC
@@ -69,6 +69,11 @@ def client(
 ) -> Iterator[TestClient]:
     ready = ConnectionCheck(state="check_passed")
     monkeypatch.setattr(WazuhService, "checks", lambda _: {"manager": ready, "indexer": ready})
+
+    async def endpoint(_: WazuhService) -> LocalEndpoint:
+        return LocalEndpoint(id="001", name="test-host-1")
+
+    monkeypatch.setattr(WazuhService, "require_active_endpoint", endpoint)
     app = create_app(settings, recorder.catalogue(settings))
     with TestClient(app, base_url=BASE_URL) as client:
         set_delays(client, 0)

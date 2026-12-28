@@ -35,6 +35,8 @@ class ActionDefinition[P: ActionParameters]:
     run: Callable[[P], Awaitable[str]]
     # Undoes completed or interrupted runs. Must be safe to call more than once.
     cleanup: Callable[[Sequence[P]], None] | None = None
+    # Exact texts that a log entry about this action contains. Used to recognise its alerts.
+    indicators: Callable[[P], tuple[str, ...]] = lambda _: ()
 
 
 class ActionCatalogue:

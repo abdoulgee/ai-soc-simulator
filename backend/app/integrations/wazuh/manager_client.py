@@ -11,6 +11,9 @@ from app.integrations.wazuh.errors import invalid_response
 from app.integrations.wazuh.transport import ConnectionConfig, WazuhTransport
 from app.integrations.wazuh.version import require_supported
 
+AGENT_PAGE = 500  # the API's default page size
+MAX_AGENTS = 5_000
+
 
 class ManagerClient:
     def __init__(self, config: ConnectionConfig) -> None:
@@ -40,6 +43,21 @@ class ManagerClient:
         version = require_supported((await self._get("/")).get("api_version"))
         await self._get("/agents", {"limit": 1, "select": "id"})
         return version
+
+    async def agents(self) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        while len(found) < MAX_AGENTS:
+            data = await self._get(
+                "/agents",
+                {"select": "id,name,ip,status", "limit": AGENT_PAGE, "offset": len(found)},
+            )
+            items = data.get("affected_items")
+            if not isinstance(items, list):
+                raise invalid_response()
+            found += [item for item in items if isinstance(item, dict)]
+            if len(items) < AGENT_PAGE:
+                break
+        return found
 
 
 def _data(reply: dict[str, Any]) -> dict[str, Any]:

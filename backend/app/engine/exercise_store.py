@@ -2,13 +2,16 @@
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal, cast
 
 from app.core.exceptions import AppError
 from app.database.database import Database
-from app.database.models import Exercise, SimulationAction, utc_now
+from app.database.models import Exercise, ExerciseAlert, SimulationAction, utc_now
 from app.database.repositories.audit import AuditRepository
 from app.database.repositories.exercises import ExerciseRepository
+from app.engine.correlation import Match
 from app.engine.lifecycle import (
     ACTIVE_STATUSES,
     OPEN_ACTION_STATUSES,
@@ -19,6 +22,15 @@ from app.engine.lifecycle import (
 from app.engine.scenario_schema import Scenario
 
 ApprovalMode = Literal["automatic", "manual"]
+
+
+@dataclass(frozen=True)
+class FoundAlert:
+    index: str
+    document_id: str
+    time: datetime
+    match: Match
+    source: dict[str, Any]
 
 
 class ExerciseStore:
@@ -95,6 +107,46 @@ class ExerciseStore:
             AuditRepository(session).record(
                 f"exercise.{status}", exercise=exercise_id, previous=current, code=code
             )
+
+    def set_agent(self, exercise_id: str, agent_id: str, agent_name: str) -> None:
+        """Fix the monitored endpoint before the start. It cannot change afterwards."""
+        with self._database.session() as session:
+            exercise = _require(ExerciseRepository(session), exercise_id)
+            if exercise.status == "ready":
+                exercise.agent_id, exercise.agent_name = agent_id, agent_name
+
+    def next_wazuh_start(self, after: datetime) -> datetime | None:
+        with self._database.session() as session:
+            return ExerciseRepository(session).next_wazuh_start(after)
+
+    def alerts(self, exercise_id: str) -> Sequence[ExerciseAlert]:
+        with self._database.session() as session:
+            return ExerciseRepository(session).alerts(exercise_id)
+
+    def save_alerts(self, exercise_id: str, found: Sequence[FoundAlert], is_complete: bool) -> None:
+        """Add new alerts. Known ones keep their copy; only the assessment may change."""
+        with self._database.session() as session:
+            repository = ExerciseRepository(session)
+            exercise = _require(repository, exercise_id)
+            known = {
+                (row.index_name, row.document_id): row for row in repository.alerts(exercise_id)
+            }
+            added = 0
+            for item in found:
+                row = known.get((item.index, item.document_id))
+                if row is None:
+                    row = ExerciseAlert(
+                        exercise_id=exercise_id, index_name=item.index,
+                        document_id=item.document_id, alert_time=item.time, source=item.source,
+                    )  # fmt: skip
+                    repository.add_alert(row)
+                    added += 1
+                row.confidence, row.reasons = item.match.confidence, list(item.match.reasons)
+            exercise.alerts_checked_at, exercise.alerts_complete = utc_now(), is_complete
+            if added:
+                AuditRepository(session).record(
+                    "exercise.alerts_related", exercise=exercise_id, added=added
+                )
 
     def propose(
         self, exercise_id: str, sequence: int, proposal: dict[str, Any], proposed_by: str

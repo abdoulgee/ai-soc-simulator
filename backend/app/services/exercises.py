@@ -51,6 +51,8 @@ class ExerciseService:
                     "Both Wazuh connections must pass their check before this exercise can start.",
                     409,
                 )
+            endpoint = await self._wazuh.require_active_endpoint()
+            await run_in_threadpool(self._store.set_agent, exercise_id, endpoint.id, endpoint.name)
         await self._orchestrator.start(exercise_id, confirmed)
         return await self.get(exercise_id)
 

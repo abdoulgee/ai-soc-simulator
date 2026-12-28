@@ -136,6 +136,13 @@ class FakeWazuh:
     version: str = "4.14.12"
     documents: list[dict[str, Any]] = field(default_factory=list)
     has_indices: bool = True
+    agents: list[dict[str, Any]] = field(
+        default_factory=lambda: [
+            {"id": "000", "name": "test-manager", "ip": "127.0.0.1", "status": "active"},
+            {"id": "001", "name": "test-host-1", "ip": "192.0.2.10", "status": "active"},
+            {"id": "002", "name": "test-host-2", "ip": "192.0.2.11", "status": "disconnected"},
+        ]
+    )
     # Path prefix -> response sent instead of the normal one.
     replies: dict[str, Response] = field(default_factory=dict)
     requests: list[tuple[str, str]] = field(default_factory=list)
@@ -165,7 +172,7 @@ class FakeWazuh:
             data = (
                 {"title": "Wazuh API REST", "api_version": self.version}
                 if path == "/"
-                else {"affected_items": [{"id": "000"}], "total_affected_items": 1}
+                else self._list_agents(request)
             )
             return JSONResponse({"data": data, "error": 0})
         if path.endswith("/_search") and request.method == "POST":
@@ -175,6 +182,14 @@ class FakeWazuh:
             self.searches.append(body)
             return JSONResponse(self._search(body))
         return JSONResponse({}, 404)
+
+    def _list_agents(self, request: Request) -> dict[str, Any]:
+        start = int(request.query_params.get("offset", 0))
+        end = start + int(request.query_params["limit"])
+        return {
+            "affected_items": self.agents[start:end],
+            "total_affected_items": len(self.agents),
+        }
 
     def _search(self, body: dict[str, Any]) -> dict[str, Any]:
         reply: dict[str, Any] = {
