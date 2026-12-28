@@ -5,7 +5,7 @@ import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
 import { RecentExercises } from "@/features/exercises/RecentExercises";
 import { type StatusView, useSystemStatus } from "@/features/system/queries";
-import type { ConnectionCheck } from "@/types/api";
+import type { ConnectionCheck, SystemInfo } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
 function describe(check: ConnectionCheck | undefined): string {
@@ -13,6 +13,12 @@ function describe(check: ConnectionCheck | undefined): string {
   if (check.state === "not_configured") return "Connect it under Integrations.";
   if (check.state === "not_checked" || !check.checked_at) return "Saved, but not checked yet.";
   return `${check.message ?? ""} Checked ${formatDateTime(check.checked_at)}.`;
+}
+
+function describeAi(check: SystemInfo["integrations"]["ai_provider"] | undefined): string {
+  if (check?.state === "disabled") return "Optional. Turn it on under AI Providers.";
+  if (check?.state === "not_configured") return "Optional. Everything else works without it.";
+  return describe(check as ConnectionCheck | undefined);
 }
 
 interface Row {
@@ -56,7 +62,7 @@ export function OverviewPage() {
     {
       name: "AI provider",
       status: status.aiProvider,
-      detail: "Optional. Planned for phase 8.",
+      detail: describeAi(integrations?.ai_provider),
     },
   ];
 

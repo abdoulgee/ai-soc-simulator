@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from app.engine.action_catalog import ActionCatalogue
 from app.engine.safety_controller import ExecutionContext, Rejected, SafetyController
-from app.engine.scenario_schema import Scenario
+from app.engine.scenario_schema import Scenario, plan_problems
 
 MAX_FILE_BYTES = 256 * 1024
 
@@ -104,6 +104,12 @@ def check_actions(scenario: Scenario, catalogue: ActionCatalogue) -> list[Scenar
         )
         if isinstance(verdict, Rejected):
             problems.append(ScenarioProblem(f"action_plan.{index}", verdict.reason))
+    if scenario.ai_planning:
+        # The built-in plan must be one that the rules allow.
+        problems += [
+            ScenarioProblem("ai_planning", f"The action_plan does not follow the rules: {text}.")
+            for text in plan_problems(scenario.action_plan, scenario.ai_planning)
+        ]
     return problems
 
 

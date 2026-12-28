@@ -103,6 +103,11 @@ class Exercise(Base):
     scenario: Mapped[dict[str, Any]] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(20), index=True)
     approval_mode: Mapped[str] = mapped_column(String(20))  # "automatic" or "manual"
+    # "ai" when an AI model varied the plan. The scenario copy then contains the varied plan.
+    planned_by: Mapped[str] = mapped_column(
+        String(20), default="scenario", server_default="scenario"
+    )
+    plan_summary: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)
     # When the user confirmed activity on the local computer. Null for synthetic scenarios.
     # The Wazuh agent on the local computer when the exercise started. Null for synthetic scenarios.
@@ -131,7 +136,7 @@ class SimulationAction(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id", ondelete="CASCADE"))
     sequence: Mapped[int]
-    proposed_by: Mapped[str] = mapped_column(String(20))  # "scenario"; Phase 8 adds "ai"
+    proposed_by: Mapped[str] = mapped_column(String(20))  # "scenario" or "ai"
     action_id: Mapped[str] = mapped_column(String(100))
     target_id: Mapped[str] = mapped_column(String(64))
     parameters: Mapped[dict[str, Any]] = mapped_column(JSON)
@@ -191,3 +196,31 @@ class Evaluation(Base):
     rules_version: Mapped[int]
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     evaluated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class AiProviderSettings(Base):
+    """The AI provider in use, at most one. The API key lives in the secret store."""
+
+    __tablename__ = "ai_providers"
+
+    kind: Mapped[str] = mapped_column(String(30), primary_key=True)
+    base_url: Mapped[str | None] = mapped_column(String(300))
+    model: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool]
+    last_checked_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    last_success_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    last_error_code: Mapped[str | None] = mapped_column(String(50))
+    last_message: Mapped[str | None] = mapped_column(String(500))
+
+
+class CoachingReport(Base):
+    """An AI-written explanation, kept apart from the evaluation it explains."""
+
+    __tablename__ = "coaching_reports"
+
+    exercise_id: Mapped[str] = mapped_column(
+        ForeignKey("exercises.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(200))
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)

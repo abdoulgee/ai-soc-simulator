@@ -128,6 +128,17 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
               <span className="font-normal text-muted">(reveals what happened)</span>
             </summary>
             <div className="border-t border-line">
+              {exercise.planned_by === "ai" && (
+                <div className="border-b border-line px-4 py-3">
+                  <p className="text-muted">
+                    An AI model planned these actions within the limits of the scenario.
+                    {exercise.plan_summary && " Its explanation:"}
+                  </p>
+                  {exercise.plan_summary && (
+                    <p className="mt-1 max-w-prose whitespace-pre-line">{exercise.plan_summary}</p>
+                  )}
+                </div>
+              )}
               <ActionHistory actions={actions} />
             </div>
           </details>

@@ -32,11 +32,6 @@ export const NAV_ITEMS: NavItem[] = [
     planned: { phase: 9, purpose: "Review scores and findings from completed exercises." },
   },
   { path: "/integrations", label: "Integrations", icon: Cable },
-  {
-    path: "/ai-providers",
-    label: "AI Providers",
-    icon: BrainCircuit,
-    planned: { phase: 8, purpose: "Connect an optional AI provider for planning and coaching." },
-  },
+  { path: "/ai-providers", label: "AI Providers", icon: BrainCircuit },
   { path: "/settings", label: "Settings", icon: Settings },
 ];

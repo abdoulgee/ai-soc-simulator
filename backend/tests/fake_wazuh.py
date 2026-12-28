@@ -255,25 +255,31 @@ def _matches(document: dict[str, Any], query: dict[str, Any]) -> bool:
 
 
 @contextmanager
-def serve(wazuh: FakeWazuh, pair: KeyPair, port: int = 0) -> Iterator[None]:
+def serve_app(app: Any, port: int = 0, **options: Any) -> Iterator[int]:
+    """Run an ASGI app on the loopback address and return its port."""
     listener = socket.create_server(("127.0.0.1", port))
-    wazuh.port = listener.getsockname()[1]
-    config = uvicorn.Config(
-        wazuh.app(), log_config=None, access_log=False,
-        ssl_certfile=str(pair.certificate), ssl_keyfile=str(pair.key),
-        ssl_version=ssl.PROTOCOL_TLS_SERVER, lifespan="off",
-    )  # fmt: skip
+    config = uvicorn.Config(app, log_config=None, access_log=False, lifespan="off", **options)
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
     thread.start()
     while not server.started:
         time.sleep(0.01)
     try:
-        yield
+        yield listener.getsockname()[1]
     finally:
         server.should_exit = True
         thread.join(5)
         listener.close()
+
+
+@contextmanager
+def serve(wazuh: FakeWazuh, pair: KeyPair, port: int = 0) -> Iterator[None]:
+    with serve_app(
+        wazuh.app(), port,
+        ssl_certfile=str(pair.certificate), ssl_keyfile=str(pair.key),
+        ssl_version=ssl.PROTOCOL_TLS_SERVER,
+    ) as wazuh.port:  # fmt: skip
+        yield
 
 
 if __name__ == "__main__":

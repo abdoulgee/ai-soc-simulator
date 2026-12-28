@@ -31,6 +31,7 @@ from app.engine.actions import create_catalogue
 from app.engine.exercise_store import ExerciseStore
 from app.engine.orchestrator import ExerciseOrchestrator
 from app.engine.scenario_registry import ScenarioRegistry
+from app.services.ai import AiService
 from app.services.correlation import CorrelationService
 from app.services.evaluations import EvaluationService
 from app.services.exercises import ExerciseService
@@ -59,17 +60,25 @@ def create_app(
         settings.ensure_data_dir()
         await run_in_threadpool(upgrade_to_head, settings.database_path)
         database = Database(settings.database_path)
-        wazuh_service = WazuhService(database, create_secret_store(settings))
+        secrets = create_secret_store(settings)
+        wazuh_service = WazuhService(database, secrets)
         scenarios = ScenarioRegistry(actions)
         app.state.scenario_registry = scenarios
+        evaluations = EvaluationService(database)
+        app.state.evaluation_service = evaluations
+        ai_service = AiService(database, secrets, evaluations, actions)
+        app.state.ai_service = ai_service
         store = ExerciseStore(database)
         orchestrator = ExerciseOrchestrator(store, actions)
-        app.state.exercise_service = ExerciseService(store, orchestrator, scenarios, wazuh_service)
+        app.state.exercise_service = ExerciseService(
+            store, orchestrator, scenarios, wazuh_service, ai_service
+        )
         app.state.correlation_service = CorrelationService(store, actions, wazuh_service)
         app.state.investigation_service = InvestigationService(database)
-        app.state.evaluation_service = EvaluationService(database)
         app.state.wazuh_service = wazuh_service
-        app.state.system_service = SystemService(settings, database, wazuh_service, utc_now())
+        app.state.system_service = SystemService(
+            settings, database, wazuh_service, ai_service, utc_now()
+        )
         await run_in_threadpool(_audit, database, "application.started")
         await orchestrator.recover()
         logger.info("Application started", extra={"data_dir": str(settings.data_dir)})

@@ -3,6 +3,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { NotBuiltYet } from "@/components/common/NotBuiltYet";
 import { PageHeader } from "@/components/common/PageHeader";
 import { NAV_ITEMS } from "@/components/navigation/nav-items";
+import { AiProviderPage } from "@/features/ai/AiProviderPage";
 import { AlertsPage } from "@/features/alerts/AlertsPage";
 import { ExercisePage } from "@/features/exercises/ExercisePage";
 import { ExercisesPage } from "@/features/exercises/ExercisesPage";
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
         errorElement: CRASHED,
       },
       { path: "/investigations", element: <InvestigationsPage />, errorElement: CRASHED },
+      { path: "/ai-providers", element: <AiProviderPage />, errorElement: CRASHED },
       { path: "/settings", element: <SettingsPage />, errorElement: CRASHED },
       ...NAV_ITEMS.flatMap(({ path, label, planned }) =>
         planned ? [{ path, element: <NotBuiltYet title={label} {...planned} /> }] : [],

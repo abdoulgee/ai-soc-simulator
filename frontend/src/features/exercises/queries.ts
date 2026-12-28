@@ -2,7 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { isActive } from "@/features/exercises/labels";
 import { api } from "@/services/api-client";
-import type { ApprovalMode, ExerciseAlerts, ExerciseCommand, ExerciseDetail } from "@/types/api";
+import type {
+  ApprovalMode,
+  ExerciseAlerts,
+  ExerciseCommand,
+  ExerciseDetail,
+  PlannedBy,
+} from "@/types/api";
 
 const LIST = ["exercises"];
 
@@ -72,14 +78,22 @@ function useStoreExercise() {
   };
 }
 
+interface StartInput {
+  mode: ApprovalMode;
+  plannedBy: PlannedBy;
+  confirmed: boolean;
+  /** Gives up waiting for the AI plan, which discards the exercise. */
+  signal?: AbortSignal;
+}
+
 export function useStartExercise(scenarioId: string) {
   const store = useStoreExercise();
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: async (input: { mode: ApprovalMode; confirmed: boolean }) => {
-      const { id } = await api.createExercise(scenarioId, input.mode);
+    mutationFn: async ({ mode, plannedBy, confirmed, signal }: StartInput) => {
+      const { id } = await api.createExercise(scenarioId, mode, plannedBy);
       try {
-        return await api.startExercise(id, input.confirmed);
+        return await api.startExercise(id, confirmed, plannedBy, signal);
       } catch (error) {
         // Also stops it if it did start but the reply was lost.
         await api.controlExercise(id, "stop").catch(() => undefined);

@@ -54,6 +54,22 @@ class PlannedAction(Model):
     delay_seconds: float = Field(default=0, ge=0, le=600)  # wait before this action
 
 
+class PlanningStep(Model):
+    action_id: ActionId
+    minimum: int = Field(ge=1, le=50)
+    maximum: int = Field(ge=1, le=50)
+
+
+class AiPlanning(Model):
+    """What an AI model may vary. The ground truth must hold for every plan within these rules."""
+
+    sequence: list[PlanningStep] = Field(min_length=1, max_length=10)
+    parameters: Literal["same", "different"]
+    minimum_delay_seconds: float = Field(ge=0, le=600)
+    maximum_delay_seconds: float = Field(ge=0, le=600)
+    guidance: Text
+
+
 class CleanupPolicy(Model):
     mode: Literal["none", "automatic"]
     description: Text
@@ -177,6 +193,7 @@ class Scenario(Model):
     required_wazuh_sources: list[Text] = Field(default=[], max_length=10)
     allowed_action_ids: list[ActionId] = Field(default=[], max_length=20)
     action_plan: list[PlannedAction] = Field(default=[], max_length=50)
+    ai_planning: AiPlanning | None = None
     execution_limits: ExecutionLimits
     cleanup_policy: CleanupPolicy
     expected_evidence: list[Evidence] = Field(min_length=1, max_length=30)
@@ -200,6 +217,8 @@ class Scenario(Model):
                 )
             if self.action_plan:
                 problems.append("a synthetic scenario cannot have an action_plan")
+            if self.ai_planning:
+                problems.append("a synthetic scenario cannot have ai_planning")
             if self.execution_limits.maximum_actions:
                 problems.append("a synthetic scenario needs maximum_actions 0")
             if self.risk_level != "none":
@@ -319,6 +338,37 @@ class Scenario(Model):
             elif (penalty.task_id, penalty.option_id) in correct:
                 problems.append(f"the correct option {penalty.option_id} cannot have a penalty")
         return problems
+
+
+def plan_problems(steps: list[PlannedAction], rules: AiPlanning) -> list[str]:
+    """Why a plan does not follow the scenario's planning rules."""
+    problems = []
+    position = 0
+    for rule in rules.sequence:
+        count = 0
+        while position < len(steps) and steps[position].action_id == rule.action_id:
+            position += 1
+            count += 1
+        if not rule.minimum <= count <= rule.maximum:
+            problems.append(
+                f"{rule.action_id} must run {rule.minimum} to {rule.maximum} times in its place"
+            )
+    if position != len(steps):
+        problems.append("the actions are not in the required order")
+    if any(
+        not rules.minimum_delay_seconds <= step.delay_seconds <= rules.maximum_delay_seconds
+        for step in steps[1:]
+    ) or (steps and steps[0].delay_seconds > rules.maximum_delay_seconds):
+        problems.append(
+            "delay_seconds must be between "
+            f"{rules.minimum_delay_seconds:g} and {rules.maximum_delay_seconds:g}"
+        )
+    distinct = {repr(sorted(step.parameters.items())) for step in steps}
+    if rules.parameters == "same" and len(distinct) > 1:
+        problems.append("all actions must have the same parameters")
+    if rules.parameters == "different" and len(distinct) != len(steps):
+        problems.append("every action must have different parameters")
+    return problems
 
 
 def _duplicates(kind: str, ids: list[str]) -> list[str]:

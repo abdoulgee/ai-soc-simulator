@@ -41,6 +41,7 @@ class _Run:
     exercise_id: str
     scenario: Scenario
     approval_mode: ApprovalMode
+    planned_by: str
     authorised_targets: frozenset[str]
     deadline: float
     stop: asyncio.Event = field(default_factory=asyncio.Event)
@@ -69,20 +70,24 @@ class ExerciseOrchestrator:
 
     # Commands.
 
+    def check_can_start(self, scenario: Scenario, confirmed: bool) -> None:
+        """Cheap checks. ``start`` repeats them, because things can change in between."""
+        if self._active is not None:
+            raise AppError("exercise_active", "Another exercise is still active.", 409)
+        if scenario.target_requirements is not None and not confirmed:
+            raise AppError(
+                "confirmation_required",
+                "Confirm that the exercise may act on this computer.",
+                422,
+            )
+
     async def start(self, exercise_id: str, confirmed: bool) -> None:
         async with self._lock:
-            if self._active is not None:
-                raise AppError("exercise_active", "Another exercise is still active.", 409)
             exercise = await run_in_threadpool(self._store.get, exercise_id)
             scenario = Scenario.model_validate(exercise.scenario)
             targets: frozenset[str] = frozenset()
+            self.check_can_start(scenario, confirmed)
             if scenario.target_requirements is not None:
-                if not confirmed:
-                    raise AppError(
-                        "confirmation_required",
-                        "Confirm that the exercise may act on this computer.",
-                        422,
-                    )
                 targets = frozenset({scenario.target_requirements.target})
             await run_in_threadpool(
                 lambda: self._store.change_status(exercise_id, "running", authorised=bool(targets))
@@ -91,6 +96,7 @@ class ExerciseOrchestrator:
                 exercise_id=exercise_id,
                 scenario=scenario,
                 approval_mode="manual" if exercise.approval_mode == "manual" else "automatic",
+                planned_by=exercise.planned_by,
                 authorised_targets=targets,
                 deadline=time.monotonic() + scenario.execution_limits.maximum_duration_seconds,
             )
@@ -205,7 +211,7 @@ class ExerciseOrchestrator:
                 "target_id": target.target if target else "",
                 "parameters": step.parameters,
             }
-            await self._perform(run, sequence, proposal, "scenario")
+            await self._perform(run, sequence, proposal, run.planned_by)
         await self._checkpoint(run)
 
     async def _perform(

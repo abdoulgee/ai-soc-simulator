@@ -19,9 +19,10 @@ from app.engine.lifecycle import (
     ExerciseStatus,
     can_change,
 )
-from app.engine.scenario_schema import Scenario
+from app.engine.scenario_schema import PlannedAction, Scenario
 
 ApprovalMode = Literal["automatic", "manual"]
+PlannedBy = Literal["scenario", "ai"]
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,9 @@ class ExerciseStore:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def create(self, scenario: Scenario, approval_mode: ApprovalMode) -> str:
+    def create(
+        self, scenario: Scenario, approval_mode: ApprovalMode, planned_by: PlannedBy = "scenario"
+    ) -> str:
         exercise_id = uuid.uuid4().hex
         with self._database.session() as session:
             ExerciseRepository(session).add(
@@ -51,6 +54,7 @@ class ExerciseStore:
                     scenario=scenario.model_dump(mode="json"),
                     status="ready",
                     approval_mode=approval_mode,
+                    planned_by=planned_by,
                 )
             )
             AuditRepository(session).record(
@@ -61,11 +65,8 @@ class ExerciseStore:
     def get(self, exercise_id: str) -> Exercise:
         with self._database.session() as session:
             exercise = _require(ExerciseRepository(session), exercise_id)
-            _ = (
-                exercise.actions,
-                exercise.investigation,
-                exercise.evaluation,
-            )  # load before the session closes
+            # Load these before the session closes.
+            _ = exercise.actions, exercise.investigation, exercise.evaluation
             return exercise
 
     def recent(self, limit: int) -> Sequence[Exercise]:
@@ -118,6 +119,21 @@ class ExerciseStore:
             exercise = _require(ExerciseRepository(session), exercise_id)
             if exercise.status == "ready":
                 exercise.agent_id, exercise.agent_name = agent_id, agent_name
+
+    def set_plan(self, exercise_id: str, steps: list[PlannedAction], summary: str) -> None:
+        """Replace the plan in the exercise's own scenario copy. Possible only before the start."""
+        with self._database.session() as session:
+            exercise = _require(ExerciseRepository(session), exercise_id)
+            if exercise.status != "ready":
+                raise AppError(
+                    "invalid_state",
+                    f"This is not possible while the exercise is {exercise.status}.",
+                    409,
+                )
+            plan = [step.model_dump(mode="json") for step in steps]
+            exercise.scenario = exercise.scenario | {"action_plan": plan}
+            exercise.plan_summary = summary
+            AuditRepository(session).record("exercise.planned", exercise=exercise_id, plan=plan)
 
     def next_wazuh_start(self, after: datetime) -> datetime | None:
         with self._database.session() as session:

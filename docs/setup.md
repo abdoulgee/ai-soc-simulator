@@ -36,6 +36,8 @@ Settings are environment variables.
 
 Logs are JSON lines on standard error.
 
+An AI provider is optional. See `ai.md`.
+
 ## Troubleshooting
 
 **"address already in use"**: another program uses the port. Find it with `ss -ltnp | grep 8420`,

@@ -3,7 +3,7 @@
 #   5712 (level 10) sshd: brute force trying to get access to the system. Non existent user, T1110
 #                   raised after 8 matches of 5710 from one source within 120 seconds
 id: ssh-login-attempts
-version: 1
+version: 2
 name: Suspicious SSH logins
 summary: Unusual SSH activity appears on your computer. Find out what happened and how serious it is.
 description: >-
@@ -66,6 +66,17 @@ action_plan:
   - action_id: linux.ssh_invalid_user_login
     parameters: { username: training-guest }
     delay_seconds: 8
+# Rule 5712 needs 8 attempts within 120 seconds, so 9 attempts with at most 12 seconds between them
+# are always enough.
+ai_planning:
+  sequence:
+    - { action_id: linux.ssh_invalid_user_login, minimum: 9, maximum: 12 }
+  parameters: different
+  minimum_delay_seconds: 8
+  maximum_delay_seconds: 12
+  guidance: >-
+    Choose account names that somebody would guess on a server, and vary the pauses. Every name
+    starts with "training-".
 execution_limits:
   maximum_duration_seconds: 600
   maximum_actions: 12

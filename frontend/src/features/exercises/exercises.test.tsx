@@ -59,6 +59,7 @@ test("local activity starts only after confirmation", async () => {
   expect(lastRequest("POST", "/exercises")?.body).toEqual({
     scenario_id: "ssh",
     approval_mode: "manual",
+    planned_by: "scenario",
   });
   expect(lastRequest("POST", "/exercises/ex-1/start")?.body).toEqual({
     confirm_local_activity: true,
