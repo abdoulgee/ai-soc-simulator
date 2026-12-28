@@ -16,6 +16,16 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `GET /scenarios` | Scenario summaries, and files that were rejected with the reasons. |
 | `GET /scenarios/{id}` | One scenario, without its ground truth. |
 | `POST /scenarios/validate` | Check scenario YAML sent as `content`. Returns `valid` and `problems`; stores nothing. |
+| `GET /exercises` | Recent exercises, newest first. |
+| `POST /exercises` | Create an exercise from `scenario_id`. `approval_mode` is `automatic` (default) or `manual`. Nothing runs yet. |
+| `GET /exercises/{id}` | Status, simulation actions and synthetic records. Poll it while the exercise is active. |
+| `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true` and two passed Wazuh checks. |
+| `POST /exercises/{id}/pause`, `/resume` | Hold and continue. A running action finishes first. |
+| `POST /exercises/{id}/stop` | Cancel the current action, clean up and end. Discards an exercise that has not started. |
+| `POST /exercises/{id}/actions/{action_id}/approve`, `/reject` | Decide on the action that is waiting. |
+
+Exercise requests that do not fit the current state return 409: `invalid_state`, `exercise_active` or
+`wazuh_not_ready`. A missing confirmation returns 422 with `confirmation_required`.
 
 Searches reach the first 10,000 matches. Failures from Wazuh return 502 with one of these codes:
 `connection_refused`, `connection_failed`, `host_not_found`, `timeout`, `tls_error`,

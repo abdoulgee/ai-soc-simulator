@@ -4,6 +4,8 @@ import { NotBuiltYet } from "@/components/common/NotBuiltYet";
 import { PageHeader } from "@/components/common/PageHeader";
 import { NAV_ITEMS } from "@/components/navigation/nav-items";
 import { AlertsPage } from "@/features/alerts/AlertsPage";
+import { ExercisePage } from "@/features/exercises/ExercisePage";
+import { ExercisesPage } from "@/features/exercises/ExercisesPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { ScenarioDetailPage } from "@/features/scenarios/ScenarioDetailPage";
@@ -38,6 +40,12 @@ export const routes: RouteObject[] = [
       { path: "/integrations", element: <IntegrationsPage />, errorElement: CRASHED },
       { path: "/scenarios", element: <ScenariosPage />, errorElement: CRASHED },
       { path: "/scenarios/:id", element: <ScenarioDetailPage />, errorElement: CRASHED },
+      { path: "/exercises", element: <ExercisesPage />, errorElement: CRASHED },
+      {
+        path: "/exercises/:id",
+        element: <ExercisePage />,
+        errorElement: CRASHED,
+      },
       { path: "/settings", element: <SettingsPage />, errorElement: CRASHED },
       ...NAV_ITEMS.flatMap(({ path, label, planned }) =>
         planned ? [{ path, element: <NotBuiltYet title={label} {...planned} /> }] : [],

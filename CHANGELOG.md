@@ -15,3 +15,6 @@
 - Request size limit.
 - Scenario file format with strict validation, three built-in scenarios, and a scenario library with
   filters and detail pages.
+- Simulation engine: a catalogue of four registered actions, a safety controller, supervised
+  execution with timeouts, and exercises with start, pause, resume, stop, cleanup and audit records.
+- Exercise pages with optional approval of every action, and separately labelled synthetic records.

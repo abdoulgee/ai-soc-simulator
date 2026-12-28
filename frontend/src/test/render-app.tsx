@@ -10,6 +10,7 @@ import type {
   ConnectionCheck,
   ConnectionInput,
   ConnectionKind,
+  ExerciseDetail,
   Health,
   ScenarioDetail,
   ScenarioList,
@@ -89,7 +90,7 @@ export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDet
     description: "A description.",
     setup: ["The SSH server is running."],
     required_wazuh_sources: ["SSH log entries"],
-    allowed_action_ids: ["linux.test_action"],
+    permitted_actions: [{ id: "linux.test_action", description: "Does a harmless test." }],
     maximum_duration_seconds: 600,
     maximum_actions: 12,
     safety_notes: ["Uses invented account names."],
@@ -100,10 +101,42 @@ export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDet
   };
 }
 
+export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDetail {
+  return {
+    id: "ex-1",
+    scenario_id: "ssh",
+    scenario_name: "SSH test scenario",
+    status: "running",
+    created_at: "2026-01-01T00:00:00Z",
+    started_at: "2026-01-01T00:00:00Z",
+    ended_at: null,
+    end_message: null,
+    description: "A description.",
+    telemetry_mode: "native",
+    approval_mode: "automatic",
+    planned_actions: 3,
+    actions: [],
+    synthetic_records: [],
+    ...changes,
+  };
+}
+
 interface Reply {
   status: number;
   body: unknown;
 }
+
+const NOT_FOUND: Reply = {
+  status: 404,
+  body: {
+    error: {
+      code: "not_found",
+      message: "Missing.",
+      request_id: "r",
+      details: [],
+    },
+  },
+};
 
 /** An in-memory backend. Tests change it before or during rendering. */
 export const backend = {
@@ -115,9 +148,15 @@ export const backend = {
   alerts: [] as AlertDetail[],
   scenarios: [] as ScenarioDetail[],
   rejectedScenarios: [] as ScenarioList["rejected"],
+  exercises: [] as ExerciseDetail[],
   /** Replies that replace the normal one, by "METHOD /path" prefix. */
   overrides: {} as Record<string, Reply>,
-  requests: [] as { method: string; path: string; query: URLSearchParams; body: unknown }[],
+  requests: [] as {
+    method: string;
+    path: string;
+    query: URLSearchParams;
+    body: unknown;
+  }[],
 };
 
 export function resetBackend() {
@@ -130,6 +169,7 @@ export function resetBackend() {
     alerts: [],
     scenarios: [],
     rejectedScenarios: [],
+    exercises: [],
     overrides: {},
     requests: [],
   });
@@ -172,7 +212,11 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     const update = (check: ConnectionCheck) => {
       backend.checks = { ...backend.checks, [kind]: check };
       const saved = backend.connections[kind];
-      if (saved) backend.connections = { ...backend.connections, [kind]: { ...saved, check } };
+      if (saved)
+        backend.connections = {
+          ...backend.connections,
+          [kind]: { ...saved, check },
+        };
     };
     if (isTest) {
       update(backend.testResult);
@@ -218,14 +262,49 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
       },
     });
   }
+  if (path === "/exercises") {
+    if (method === "GET") return ok(backend.exercises);
+    const input = body as {
+      scenario_id: string;
+      approval_mode: ExerciseDetail["approval_mode"];
+    };
+    const exercise = makeExercise({
+      ...input,
+      status: "ready",
+      started_at: null,
+    });
+    backend.exercises = [exercise, ...backend.exercises];
+    return { status: 201, body: exercise };
+  }
+  const [, exerciseId, command] = /^\/exercises\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
+  if (exerciseId) {
+    const exercise = backend.exercises.find((item) => item.id === exerciseId);
+    if (!exercise) return NOT_FOUND;
+    if (!command) return ok(exercise);
+    const changes: Record<string, Partial<ExerciseDetail>> = {
+      start: { status: "running", started_at: "2026-01-01T00:00:00Z" },
+      pause: { status: "paused" },
+      resume: { status: "running" },
+      stop: {
+        status: "cancelled",
+        ended_at: "2026-01-01T00:01:05Z",
+        end_message: "Stopped.",
+      },
+    };
+    const changed = { ...exercise, ...changes[command] };
+    backend.exercises = backend.exercises.map((item) => (item === exercise ? changed : item));
+    return ok(changed);
+  }
   if (path === "/scenarios") {
-    return ok({ items: backend.scenarios, rejected: backend.rejectedScenarios });
+    return ok({
+      items: backend.scenarios,
+      rejected: backend.rejectedScenarios,
+    });
   }
   if (path.startsWith("/scenarios/")) {
     const scenario = backend.scenarios.find((item) => path === `/scenarios/${item.id}`);
     if (scenario) return ok(scenario);
-    const error = { code: "not_found", message: "Missing.", request_id: "r", details: [] };
-    return { status: 404, body: { error } };
+    return NOT_FOUND;
   }
   const alert = backend.alerts.find((a) => path.endsWith(`/${a.document_id}`));
   if (alert) return ok(alert);

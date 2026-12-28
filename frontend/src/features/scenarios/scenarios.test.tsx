@@ -14,7 +14,7 @@ const SYNTHETIC = makeScenario({
   requires_wazuh: false,
   setup: [],
   required_wazuh_sources: [],
-  allowed_action_ids: [],
+  permitted_actions: [],
   maximum_actions: 0,
   expected_evidence: [{ source: "synthetic", description: "Login records." }],
 });
@@ -85,12 +85,6 @@ test("a synthetic scenario is labelled and needs no Wazuh", async () => {
   expect(await screen.findByText("(Synthetic telemetry)")).toBeVisible();
   expect(screen.getByText("None. This exercise works without Wazuh.")).toBeVisible();
   expect(screen.queryByText("Permitted actions")).not.toBeInTheDocument();
-});
-
-test("starting is not offered before it works", async () => {
-  renderApp("/scenarios/ssh");
-  expect(await screen.findByText("This exercise cannot be started yet.")).toBeVisible();
-  expect(screen.queryByRole("button", { name: /start/i })).not.toBeInTheDocument();
 });
 
 test("an unknown scenario is explained", async () => {

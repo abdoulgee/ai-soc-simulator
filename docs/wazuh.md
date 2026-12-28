@@ -83,6 +83,25 @@ not a live connection monitor.
 | Denied access | Check the role mapping. After many failed logins, the Manager blocks access for a few minutes. |
 | No alert indices yet | Normal on a new server. Also appears with Wazuh 5. |
 
+## Prepare this computer for exercises
+
+Two scenarios act on this computer and need a Wazuh agent here that reports to your server. The
+application never changes your Wazuh settings, so these steps are yours.
+
+- **Suspicious SSH logins:** the SSH server is running, and the agent reads its log.
+- **Unexpected file changes:** the agent watches the training directory. Add this line inside the
+  `<syscheck>` section of `/var/ossec/etc/ossec.conf`, with your own home directory, and restart the
+  agent:
+
+  ```xml
+  <directories realtime="yes">/home/YOU/.local/share/ai-soc-simulator/training-files</directories>
+  ```
+
+  The directory exists after the application has started once. Wait for the agent's first scan before
+  you start the exercise.
+
+The third scenario uses synthetic records and needs neither.
+
 ## Passwords
 
 Passwords are kept in your desktop keyring (GNOME Keyring or KWallet), never in the database. Without
