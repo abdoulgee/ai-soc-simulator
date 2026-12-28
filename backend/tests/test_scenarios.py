@@ -17,6 +17,7 @@ from app.engine.scenario_validator import (
     load_scenario,
     parse_scenario,
 )
+from app.schemas.scenarios import ScenarioSummary
 
 URL = "/api/v1/scenarios"
 NATIVE, SYNTHETIC = "ssh-login-attempts", "stolen-account"
@@ -138,6 +139,15 @@ def test_mistakes_are_found(base: str, change: Change, expected: str) -> None:
     assert expected in problems(data)
 
 
+def test_a_scenario_without_local_rules_needs_wazuh() -> None:
+    data = load(NATIVE)
+    for item in data["expected_evidence"]:
+        del item["local_rule_ids"]
+    scenario = parse_scenario(yaml.dump(data, Dumper=PlainDumper))
+    assert scenario.telemetry_sources == ["wazuh"]
+    assert ScenarioSummary.from_scenario(scenario).requires_wazuh
+
+
 def test_mixed_scenarios_are_supported() -> None:
     data, synthetic = load(NATIVE), load(SYNTHETIC)
     data["telemetry_mode"] = "mixed"
@@ -187,10 +197,7 @@ def test_list_is_ordered_by_difficulty(client: TestClient) -> None:
         "beginner", "beginner", "intermediate", "intermediate", "intermediate",
     ]  # fmt: skip
     assert body["rejected"] == []
-    needs_wazuh = {item["id"]: item["requires_wazuh"] for item in body["items"]}
-    assert needs_wazuh[NATIVE] is True
-    assert needs_wazuh["unexpected-file-changes"] is False
-    assert needs_wazuh[SYNTHETIC] is False
+    assert not any(item["requires_wazuh"] for item in body["items"])
 
 
 @pytest.mark.parametrize("scenario_id", sorted(IDS))

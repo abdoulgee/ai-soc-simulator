@@ -38,7 +38,7 @@ const SOURCES: { value: TelemetrySource; label: string; hint: string }[] = [
   {
     value: "local",
     label: "Local telemetry",
-    hint: "This application watches for the activity while the exercise runs. Nothing else is needed.",
+    hint: "This application watches for the activity while the exercise runs. Wazuh is not needed.",
   },
   {
     value: "wazuh",
@@ -158,6 +158,9 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
               Open AI Providers
             </Link>
           </p>
+        )}
+        {source === "local" && scenario.local_setup.length > 0 && (
+          <p className="text-muted">Local telemetry has requirements. See Requirements below.</p>
         )}
         {blocker && (
           <p className="text-muted">

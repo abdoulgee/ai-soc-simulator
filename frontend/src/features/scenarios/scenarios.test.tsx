@@ -111,6 +111,17 @@ test("a scenario with local telemetry needs Wazuh only by choice", async () => {
   expect(requirements.getByText(/None with local telemetry/)).toBeVisible();
 });
 
+test("the requirements of local telemetry are listed", async () => {
+  backend.scenarios = [
+    makeScenario({ telemetry_sources: ["local", "wazuh"], local_setup: ["Read the journal."] }),
+  ];
+  renderApp("/scenarios/ssh");
+  const requirements = within(await screen.findByRole("region", { name: "Requirements" }));
+  expect(requirements.getByText("Read the journal.")).toBeVisible();
+  expect(requirements.queryByText(/None with local/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Local telemetry has requirements/)).toBeVisible();
+});
+
 test("an unknown scenario is explained", async () => {
   renderApp("/scenarios/nope");
   expect(await screen.findByRole("heading", { name: "Scenario not found" })).toBeVisible();

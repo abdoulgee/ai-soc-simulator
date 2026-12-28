@@ -9,8 +9,7 @@ Only for exercises that use Wazuh. In that case the agent alone is not enough. T
 creates the alerts, and the indexer only stores them. An agent and an indexer without a server
 produce no alerts.
 
-Without Wazuh you can use every scenario marked "Local telemetry" or "Synthetic telemetry". Only
-"Suspicious SSH logins" and the SOC Dashboard still need Wazuh.
+Every built-in scenario works without Wazuh. Only the SOC Dashboard still needs it.
 
 ## Which version to install
 
@@ -113,8 +112,8 @@ application never changes your Wazuh settings, so these steps are yours.
 Then open Integrations and choose the agent of this computer under "This computer". An exercise only
 starts while that agent is active.
 
-"Unexpected file changes" needs none of this with local telemetry, which is its default. The other
-scenarios use synthetic records.
+Neither needs this with local telemetry, which is the default. The other scenarios use synthetic
+records.
 
 ## Passwords
 

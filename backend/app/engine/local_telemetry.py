@@ -1,21 +1,22 @@
 """Local telemetry: the application itself watches for real changes during an exercise.
 
-It replaces Wazuh for scenarios that name local rules. The monitor only reads. It learns nothing
-from the simulation: an alert exists only because something was found on the disk. Its alerts have
-their own rule IDs and the origin "local", so they can never be taken for Wazuh telemetry.
+It replaces Wazuh for scenarios that name local rules. Monitors only read. They learn nothing from
+the simulation: an alert exists only because something was found on the disk or in the journal. The
+alerts have their own rule IDs and the origin "local", so nobody can take them for Wazuh telemetry.
 """
 
+import asyncio
 import hashlib
 import logging
 import os
 import socket
 import stat
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from app.database.models import utc_now
 from app.schemas.alerts import AlertAgent, AlertDetail, AlertRule, SeverityName
@@ -58,7 +59,26 @@ FILE_RULES: dict[Change, LocalRule] = {
         ),
     ),
 }
-LOCAL_RULE_IDS = frozenset(rule.id for rule in FILE_RULES.values())
+SSH_RULES: dict[Literal["attempt", "attack"], LocalRule] = {
+    "attempt": LocalRule(
+        "local-ssh-unknown-account",
+        "SSH login attempt with an account that does not exist.",
+        "low",
+        (
+            ("T1110.001", "Credential Access", "Password Guessing"),
+            ("T1021.004", "Lateral Movement", "SSH"),
+        ),
+    ),
+    "attack": LocalRule(
+        "local-ssh-repeated-attempts",
+        "Many SSH login attempts with unknown accounts from one source.",
+        "medium",
+        (("T1110", "Credential Access", "Brute Force"),),
+    ),
+}
+FILE_RULE_IDS = frozenset(rule.id for rule in FILE_RULES.values())
+SSH_RULE_IDS = frozenset(rule.id for rule in SSH_RULES.values())
+LOCAL_RULE_IDS = FILE_RULE_IDS | SSH_RULE_IDS
 
 
 class MonitorError(Exception):
@@ -68,10 +88,54 @@ class MonitorError(Exception):
 @dataclass(frozen=True)
 class LocalAlert:
     id: str
-    time: datetime  # when the monitor noticed the change
+    time: datetime  # when it was noticed or logged
     rule_id: str
-    path: str
+    texts: tuple[str, ...]  # what can name an account or file of the exercise
     source: dict[str, Any]  # stored unchanged
+
+
+class Monitor(Protocol):
+    # How long the last observation can take to become visible.
+    settle_seconds: float
+
+    async def begin(self) -> None: ...
+
+    async def check(self) -> list[LocalAlert]:
+        """What is new since the last call. After an error, the next call catches up."""
+
+
+def new_alert(
+    rule: LocalRule,
+    time: datetime,
+    *,
+    texts: tuple[str, ...],
+    monitor: str,
+    observation: dict[str, Any],
+    host: str,
+) -> LocalAlert:
+    return LocalAlert(
+        id=uuid.uuid4().hex,
+        time=time,
+        rule_id=rule.id,
+        texts=texts,
+        source={
+            "origin": "local",
+            "detected_at": time.isoformat(),
+            "host": host,
+            "monitor": monitor,
+            "severity": rule.severity,
+            "rule": {
+                "id": rule.id,
+                "description": rule.description,
+                "mitre": {
+                    "id": [item[0] for item in rule.mitre],
+                    "tactic": [item[1] for item in rule.mitre],
+                    "technique": [item[2] for item in rule.mitre],
+                },
+            },
+            **observation,
+        },
+    )
 
 
 @dataclass(frozen=True)
@@ -88,16 +152,18 @@ class FileMonitor:
     a half-written training file.
     """
 
+    settle_seconds = 0.0
+
     def __init__(self, directory: Path) -> None:
         self._directory = directory
         self._known: dict[str, _File] = {}
 
-    def begin(self) -> None:
+    async def begin(self) -> None:
         """Remember the current state. Files that exist already are not reported."""
         self._known = {}
         self._known = self._scan()
 
-    def check(self) -> list[LocalAlert]:
+    async def check(self) -> list[LocalAlert]:
         """What changed since the last call."""
         before, now = self._known, self._scan()
         self._known = now
@@ -155,29 +221,14 @@ class FileMonitor:
         return _File(identity, status.st_size, digest)
 
     def _alert(self, change: Change, name: str, old: _File | None, new: _File | None) -> LocalAlert:
-        rule, now = FILE_RULES[change], utc_now()
         # A file name can contain bytes that are not text.
         path = os.fsencode(self._directory / name).decode("utf-8", "backslashreplace")
-        return LocalAlert(
-            id=uuid.uuid4().hex,
-            time=now,
-            rule_id=rule.id,
-            path=path,
-            source={
-                "origin": "local",
-                "detected_at": now.isoformat(),
-                "host": socket.gethostname(),
-                "monitor": "training-directory",
-                "severity": rule.severity,
-                "rule": {
-                    "id": rule.id,
-                    "description": rule.description,
-                    "mitre": {
-                        "id": [item[0] for item in rule.mitre],
-                        "tactic": [item[1] for item in rule.mitre],
-                        "technique": [item[2] for item in rule.mitre],
-                    },
-                },
+        return new_alert(
+            FILE_RULES[change],
+            utc_now(),
+            texts=(path,),
+            monitor="training-directory",
+            observation={
                 "file": {
                     "path": path,
                     "change": change,
@@ -187,26 +238,34 @@ class FileMonitor:
                     "sha256_after": new.sha256 if new else None,
                 },
             },
+            host=socket.gethostname(),
         )
 
 
 class MonitorSession:
     """Collects the alerts of one exercise. They are kept until ``save`` has worked."""
 
-    def __init__(self, monitor: FileMonitor) -> None:
-        self._monitor = monitor
+    def __init__(self, monitors: Sequence[Monitor]) -> None:
+        self._monitors = monitors
         self._pending: list[LocalAlert] = []
         self._is_complete = True
         self._has_unsaved_state = True
-        monitor.begin()
 
-    def check(self) -> None:
-        try:
-            self._pending += self._monitor.check()
-        except MonitorError:
-            if self._is_complete:
-                logger.exception("Local telemetry has a gap")
-                self._is_complete, self._has_unsaved_state = False, True
+    async def begin(self) -> None:
+        for monitor in self._monitors:
+            await monitor.begin()
+
+    async def settle(self) -> None:
+        await asyncio.sleep(max((monitor.settle_seconds for monitor in self._monitors), default=0))
+
+    async def check(self) -> None:
+        for monitor in self._monitors:
+            try:
+                self._pending += await monitor.check()
+            except MonitorError:
+                if self._is_complete:
+                    logger.exception("Local telemetry has a gap")
+                    self._is_complete, self._has_unsaved_state = False, True
 
     def save(self, save: Callable[[list[LocalAlert], bool], None]) -> None:
         if self._pending or self._has_unsaved_state:
@@ -216,7 +275,9 @@ class MonitorSession:
 
 def alert_detail(document_id: str, time: datetime, source: dict[str, Any]) -> AlertDetail:
     """The API form of a stored local alert."""
-    rule, file = source["rule"], source["file"]
+    rule, file = source["rule"], source.get("file", {})
+    ssh, journal = source.get("ssh", {}), source.get("journal", {})
+    messages = journal.get("messages")
     return AlertDetail(
         origin="local",
         index=INDEX,
@@ -236,9 +297,9 @@ def alert_detail(document_id: str, time: datetime, source: dict[str, Any]) -> Al
         agent=AlertAgent(id=None, name=source["host"], ip=None),
         manager=None,
         decoder=None,
-        location=file["path"],
-        source_ip=None,
-        full_log=None,  # there is no log line, only an observation
+        location=file.get("path") or journal.get("unit"),
+        source_ip=ssh.get("source_ip"),
+        full_log=messages[-1] if messages else None,  # a file change has no log line
         raw=source,
     )
 

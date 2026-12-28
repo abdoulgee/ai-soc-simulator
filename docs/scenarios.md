@@ -24,7 +24,7 @@ Start from an existing file:
 | `telemetry_mode` | `native`, `synthetic` or `mixed` |
 | `risk_level` | `none` (synthetic only), `low` or `medium`. High-risk scenarios are not supported. |
 | `safety_notes` | Everything that happens on the user's computer, in plain language. Being honest here matters more than keeping the scenario a surprise. |
-| `target_requirements` | The only target is `local_endpoint`. `setup` lists what the user must prepare for Wazuh. |
+| `target_requirements` | The only target is `local_endpoint`. `setup` lists what the user must prepare for Wazuh, and the optional `local_setup` for local telemetry. |
 | `required_wazuh_sources` | Log sources that Wazuh must collect |
 | `allowed_action_ids` | Registered actions that may run. Never commands. |
 | `action_plan` | The actions to run, in order. Each has an `action_id`, its `parameters` and `delay_seconds` to wait first. Part of the hidden ground truth. |
@@ -62,10 +62,12 @@ the source, and local telemetry is the default.
 | `local-file-added` | A new file in the training directory | |
 | `local-file-modified` | Different content in a file | T1565.001 |
 | `local-file-deleted` | A deleted file | T1070.004, T1485 |
+| `local-ssh-unknown-account` | One SSH login attempt with an account that does not exist | T1110.001, T1021.004 |
+| `local-ssh-repeated-attempts` | 8 such attempts from one source within 120 seconds. Counting then starts again. | T1110 |
 
 The directory is checked twice a second, so quicker changes to one file count as one. The scenario's
 texts, answers and explanations must be true for both sources. The rules are in
-`backend/app/engine/local_telemetry.py`; a scenario file cannot add one.
+`backend/app/engine/local_telemetry.py` and `ssh_monitor.py`; a scenario file cannot add one.
 
 ## AI variations
 

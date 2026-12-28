@@ -43,7 +43,8 @@ class TargetRequirements(Model):
     """What must be ready on the only permitted target, the user's own computer."""
 
     target: Literal["local_endpoint"]
-    setup: list[Text] = Field(min_length=1, max_length=10)
+    setup: list[Text] = Field(min_length=1, max_length=10)  # with Wazuh
+    local_setup: list[Text] = Field(default=[], max_length=10)  # with local telemetry
 
 
 class ExecutionLimits(Model):

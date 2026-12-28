@@ -73,7 +73,7 @@ Version 0.1.0, an early release. All phases of `IMPLEMENTATION_ROADMAP.md` are b
 - **Phase 9, reports and history:** complete. Every submitted investigation has a report that can be printed or downloaded as Markdown or JSON, and the performance view shows how your scores develop.
 - **Phase 10, testing and hardening:** complete. Failures of the disk, the database and remote servers are tested, and so is the real application process. What still needs real systems is listed in `docs/release-checklist.md`.
 - **Phase 11, packaging:** complete. An installable Linux release, tested on Fedora 43 and Ubuntu 24.04. Version 0.1.0 is the first release.
-- **After 0.1.0, local telemetry:** in development. The application detects file changes itself, so four of the five scenarios work without Wazuh. SSH logins still need it.
+- **After 0.1.0, local telemetry:** in development. The application detects file changes and SSH login attempts itself, so all five scenarios work without Wazuh. The SOC Dashboard still needs it. Both were tested with real activity on Fedora 43.
 
 ## Getting Started
 

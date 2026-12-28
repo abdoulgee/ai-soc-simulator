@@ -7,7 +7,7 @@ cancels a running handler. Database writes are never cut off halfway.
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -23,8 +23,8 @@ from app.engine.lifecycle import ACTIVE_STATUSES, ActionStatus, ExerciseStatus
 from app.engine.local_telemetry import (
     INDEX,
     POLL_SECONDS,
-    FileMonitor,
     LocalAlert,
+    Monitor,
     MonitorError,
     MonitorSession,
 )
@@ -72,11 +72,15 @@ class ExerciseOrchestrator:
     """At most one exercise is active at a time."""
 
     def __init__(
-        self, store: ExerciseStore, catalogue: ActionCatalogue, monitor: Callable[[], FileMonitor]
+        self,
+        store: ExerciseStore,
+        catalogue: ActionCatalogue,
+        monitors: Callable[[frozenset[str]], Sequence[Monitor]],
     ) -> None:
+        """``monitors`` creates what is needed to raise the given local rules."""
         self._store = store
         self._catalogue = catalogue
-        self._monitor = monitor
+        self._monitors = monitors
         self._safety = SafetyController(catalogue)
         self._executor = SimulationExecutor()
         self._active: _Run | None = None
@@ -242,7 +246,8 @@ class ExerciseOrchestrator:
             yield
             return
         try:
-            session = MonitorSession(self._monitor())
+            session = MonitorSession(self._monitors(_local_rules(run.scenario)))
+            await session.begin()
         except MonitorError as error:
             # Nothing has run yet. Without telemetry nobody could investigate it.
             raise _Failed("telemetry_unavailable", str(error)) from error
@@ -266,7 +271,9 @@ class ExerciseOrchestrator:
             except TimeoutError:
                 pass
             is_last = is_over.is_set()  # then look once more, for the last action
-            session.check()
+            if is_last:
+                await session.settle()
+            await session.check()
             try:
                 await run_in_threadpool(session.save, save)
             except Exception:
@@ -277,16 +284,11 @@ class ExerciseOrchestrator:
 
     def _save_local_alerts(self, run: _Run, alerts: list[LocalAlert], is_complete: bool) -> None:
         activities = executed_activities(self._store.get(run.exercise_id).actions, self._catalogue)
-        expected = {
-            rule_id
-            for item in run.scenario.expected_evidence
-            if isinstance(item, WazuhEvidence)
-            for rule_id in item.local_rule_ids
-        }
+        expected = _local_rules(run.scenario)
         found = []
         for alert in alerts:
             match = assess(
-                alert.time, [alert.path],
+                alert.time, alert.texts,
                 rule_fits=alert.rule_id in expected, activities=activities,
             )  # fmt: skip
             if match:
@@ -481,3 +483,12 @@ class ExerciseOrchestrator:
             code="cleanup_failed" if problem else code,
             message=f"{message} {problem}" if problem else message,
         )
+
+
+def _local_rules(scenario: Scenario) -> frozenset[str]:
+    return frozenset(
+        rule_id
+        for item in scenario.expected_evidence
+        if isinstance(item, WazuhEvidence)
+        for rule_id in item.local_rule_ids
+    )

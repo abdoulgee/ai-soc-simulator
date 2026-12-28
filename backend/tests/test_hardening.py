@@ -19,7 +19,7 @@ from tests.fake_wazuh import make_alert
 from tests.test_scenarios import NATIVE, REGISTRY
 
 SOURCE = Path(application.__file__).parent
-STARTS_PROGRAMS = "engine/actions/ssh_login.py"  # the only reviewed place
+STARTS_PROGRAMS = ["engine/actions/ssh_login.py", "engine/ssh_monitor.py"]  # both reviewed
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__", "system", "popen", "execv", "execve"}
 FORBIDDEN_IMPORTS = {"subprocess", "pty", "pickle", "marshal", "shelve", "ctypes"}
 
@@ -51,7 +51,7 @@ def test_no_code_can_run_arbitrary_commands() -> None:
                 assert function != "create_subprocess_shell", name
                 if function == "create_subprocess_exec":
                     starts.append(name)
-    assert starts == [STARTS_PROGRAMS]
+    assert sorted(starts) == STARTS_PROGRAMS
 
 
 def test_yaml_is_only_loaded_safely() -> None:
