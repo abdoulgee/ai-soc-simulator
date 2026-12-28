@@ -149,11 +149,13 @@ def test_quote_keeps_lines() -> None:
     assert quote("a\n\n<b>").splitlines() == ["> a  ", ">  ", "> \\<b\\>  "]
 
 
-def test_reports_survive_a_restart_and_a_changed_scenario(
-    settings: Settings, client: TestClient, exercise: str
-) -> None:
-    solve(client, exercise)
-    before = report(client, exercise)
+def test_reports_survive_a_restart(settings: Settings) -> None:
+    with TestClient(create_app(settings), base_url=BASE_URL) as client:
+        exercise = create(client, SYNTHETIC)
+        post(client, f"{exercise}/start", {})
+        finish(client, exercise)
+        solve(client, exercise)
+        before = report(client, exercise)
     with TestClient(create_app(settings), base_url=BASE_URL) as restarted:
         assert report(restarted, exercise) == before
         assert len(reports(restarted)) == 1
