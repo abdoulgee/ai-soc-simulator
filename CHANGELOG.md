@@ -18,3 +18,5 @@
 - Simulation engine: a catalogue of four registered actions, a safety controller, supervised
   execution with timeouts, and exercises with start, pause, resume, stop, cleanup and audit records.
 - Exercise pages with optional approval of every action, and separately labelled synthetic records.
+- Alert correlation: choose the Wazuh agent of this computer, and see the alerts related to an
+  exercise with a confidence level, the reasons, and an unchanged copy of each alert.

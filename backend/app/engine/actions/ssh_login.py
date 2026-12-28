@@ -108,6 +108,7 @@ def ssh_login_action(port: int = 22) -> ActionDefinition[SshLoginParameters]:
         cancellation="The SSH client is ended immediately.",
         cleanup_description="Nothing to undo. Log entries remain.",
         run=run,
+        indicators=lambda parameters: (parameters.username,),
     )
 
 

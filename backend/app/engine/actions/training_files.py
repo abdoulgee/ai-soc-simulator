@@ -117,6 +117,7 @@ class TrainingFiles:
                 cleanup_description=undo,
                 run=run,
                 cleanup=cleanup,
+                indicators=lambda p: (str(self._directory / p.file_name),),
             )
 
         return [

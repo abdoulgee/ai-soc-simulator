@@ -5,11 +5,14 @@ import { vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
 import { routes } from "@/app/router";
 import type {
+  Agent,
   AlertDetail,
   Connection,
   ConnectionCheck,
   ConnectionInput,
   ConnectionKind,
+  Endpoint,
+  ExerciseAlerts,
   ExerciseDetail,
   Health,
   ScenarioDetail,
@@ -121,6 +124,20 @@ export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDet
   };
 }
 
+export function makeExerciseAlerts(changes: Partial<ExerciseAlerts> = {}): ExerciseAlerts {
+  return {
+    agent_id: "001",
+    agent_name: "test-host",
+    window_start: "2026-01-01T00:00:00Z",
+    window_end: "2026-01-01T00:10:00Z",
+    is_open: true,
+    checked_at: "2026-01-01T00:00:30Z",
+    is_complete: true,
+    items: [],
+    ...changes,
+  };
+}
+
 interface Reply {
   status: number;
   body: unknown;
@@ -149,6 +166,9 @@ export const backend = {
   scenarios: [] as ScenarioDetail[],
   rejectedScenarios: [] as ScenarioList["rejected"],
   exercises: [] as ExerciseDetail[],
+  exerciseAlerts: makeExerciseAlerts(),
+  agents: [] as Agent[],
+  endpoint: null as Endpoint["chosen"],
   /** Replies that replace the normal one, by "METHOD /path" prefix. */
   overrides: {} as Record<string, Reply>,
   requests: [] as {
@@ -170,6 +190,9 @@ export function resetBackend() {
     scenarios: [],
     rejectedScenarios: [],
     exercises: [],
+    exerciseAlerts: makeExerciseAlerts(),
+    agents: [],
+    endpoint: null,
     overrides: {},
     requests: [],
   });
@@ -242,6 +265,16 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     update(NOT_CHECKED);
     return ok(connection);
   }
+  if (path === "/wazuh/agents") return ok(backend.agents);
+  if (path === "/wazuh/endpoint") {
+    if (method === "PUT") {
+      const { agent_id: id } = body as { agent_id: string };
+      const agent = backend.agents.find((item) => item.id === id);
+      if (!agent) return NOT_FOUND;
+      backend.endpoint = { id, name: agent.name };
+    }
+    return ok({ chosen: backend.endpoint });
+  }
   if (path === "/wazuh/alerts") {
     const severity = query.get("severity");
     const items = backend.alerts.filter((a) => !severity || a.severity === severity);
@@ -281,6 +314,7 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     const exercise = backend.exercises.find((item) => item.id === exerciseId);
     if (!exercise) return NOT_FOUND;
     if (!command) return ok(exercise);
+    if (command.startsWith("alerts")) return ok(backend.exerciseAlerts);
     const changes: Record<string, Partial<ExerciseDetail>> = {
       start: { status: "running", started_at: "2026-01-01T00:00:00Z" },
       pause: { status: "paused" },

@@ -1,4 +1,5 @@
 import type {
+  Agent,
   AlertDetail,
   AlertPage,
   ApprovalMode,
@@ -7,8 +8,10 @@ import type {
   ConnectionInput,
   ConnectionKind,
   Connections,
+  Endpoint,
   ErrorBody,
   ErrorDetail,
+  ExerciseAlerts,
   ExerciseCommand,
   ExerciseDetail,
   ExerciseSummary,
@@ -121,6 +124,16 @@ export const api = {
       timeoutMs: WAZUH_TIMEOUT_MS,
     }),
 
+  agents: (signal?: AbortSignal) =>
+    request<Agent[]>("/wazuh/agents", { signal, timeoutMs: WAZUH_TIMEOUT_MS }),
+  endpoint: (signal?: AbortSignal) => request<Endpoint>("/wazuh/endpoint", { signal }),
+  chooseEndpoint: (agentId: string) =>
+    request<Endpoint>("/wazuh/endpoint", {
+      method: "PUT",
+      body: { agent_id: agentId },
+      timeoutMs: WAZUH_TIMEOUT_MS,
+    }),
+
   alerts: (query: URLSearchParams, signal?: AbortSignal) =>
     request<AlertPage>(`/wazuh/alerts?${query}`, { signal, timeoutMs: WAZUH_TIMEOUT_MS }),
   alert: (index: string, documentId: string, signal?: AbortSignal) =>
@@ -145,11 +158,21 @@ export const api = {
     request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}/start`, {
       method: "POST",
       body: { confirm_local_activity: confirmLocalActivity },
+      // The backend asks Wazuh first whether the agent is active.
+      timeoutMs: WAZUH_TIMEOUT_MS,
     }),
   controlExercise: (id: string, command: ExerciseCommand) =>
     request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}/${command}`, {
       method: "POST",
       timeoutMs: STOP_TIMEOUT_MS,
+    }),
+  exerciseAlerts: (id: string, signal?: AbortSignal) =>
+    request<ExerciseAlerts>(`/exercises/${encodeURIComponent(id)}/alerts`, { signal }),
+  refreshExerciseAlerts: (id: string, signal?: AbortSignal) =>
+    request<ExerciseAlerts>(`/exercises/${encodeURIComponent(id)}/alerts/refresh`, {
+      method: "POST",
+      signal,
+      timeoutMs: WAZUH_TIMEOUT_MS,
     }),
   decideAction: (id: string, actionId: number, decision: "approve" | "reject") =>
     request<ExerciseDetail>(

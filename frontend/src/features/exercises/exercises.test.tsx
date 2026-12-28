@@ -4,7 +4,9 @@ import { beforeEach, expect, test } from "vitest";
 import {
   backend,
   lastRequest,
+  makeAlert,
   makeExercise,
+  makeExerciseAlerts,
   makeScenario,
   NOT_CONFIGURED,
   PASSED,
@@ -37,6 +39,7 @@ const SYNTHETIC = makeScenario({
 beforeEach(() => {
   backend.scenarios = [makeScenario(), SYNTHETIC];
   backend.checks = { manager: PASSED, indexer: PASSED };
+  backend.endpoint = { id: "001", name: "test-host" };
 });
 
 const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
@@ -193,4 +196,56 @@ test("an unknown exercise is explained", async () => {
 
 test("durations", () => {
   expect([0, 65_000, 3_723_000].map(formatDuration)).toEqual(["0:00", "1:05", "1:02:03"]);
+});
+
+test("a Wazuh exercise needs the agent of this computer", async () => {
+  backend.endpoint = null;
+  renderApp("/scenarios/ssh");
+  expect(await screen.findByText(/Choose the Wazuh agent of this computer/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Start exercise" })).toBeDisabled();
+});
+
+const RELATED = {
+  alert: makeAlert(1, "medium", 10),
+  confidence: "low" as const,
+  reasons: ["same_endpoint" as const, "rule_fits" as const],
+};
+
+test("related alerts explain the match and open without asking Wazuh", async () => {
+  backend.exercises = [makeExercise()];
+  backend.exerciseAlerts = makeExerciseAlerts({ items: [RELATED] });
+  renderApp("/exercises/ex-1");
+  await click("Test alert 1");
+  const reasons = within(screen.getByRole("region", { name: /Low match/ }));
+  expect(reasons.getByText("Its rule fits this scenario.")).toBeVisible();
+  expect(reasons.queryByText(/names an account/)).not.toBeInTheDocument();
+  expect(screen.getByText(/raw-1/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Same rule" })).not.toBeInTheDocument();
+  expect(backend.requests.some(({ path }) => path.startsWith("/wazuh/alerts"))).toBe(false);
+});
+
+test("a failed search keeps the alerts found earlier", async () => {
+  backend.exercises = [makeExercise()];
+  backend.exerciseAlerts = makeExerciseAlerts({ items: [RELATED], is_complete: false });
+  backend.overrides["POST /exercises/ex-1/alerts/refresh"] = {
+    status: 502,
+    body: { error: { code: "timeout", message: "Too slow.", request_id: null, details: [] } },
+  };
+  renderApp("/exercises/ex-1");
+  expect(await screen.findByText("The last search failed.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Test alert 1" })).toBeVisible();
+  expect(screen.getByText(/too many alerts/)).toBeVisible();
+});
+
+test("a finished search is repeated only on request", async () => {
+  backend.exercises = [makeExercise({ status: "completed" })];
+  backend.exerciseAlerts = makeExerciseAlerts({
+    is_open: false,
+    checked_at: "2026-01-01T00:11:00Z",
+  });
+  renderApp("/exercises/ex-1");
+  expect(await screen.findByText("No related alerts were found.")).toBeVisible();
+  expect(lastRequest("POST", "/exercises/ex-1/alerts/refresh")).toBeUndefined();
+  await click("Search again");
+  await waitFor(() => expect(lastRequest("POST", "/exercises/ex-1/alerts/refresh")).toBeDefined());
 });

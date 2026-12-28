@@ -1,5 +1,5 @@
 import type { StatusView } from "@/features/system/queries";
-import type { ActionStatus, ExerciseStatus } from "@/types/api";
+import type { ActionStatus, Confidence, ExerciseStatus, MatchReason } from "@/types/api";
 
 /** "Completed" is about the simulation only. It says nothing about the investigation. */
 export const EXERCISE_VIEWS: Record<ExerciseStatus, StatusView> = {
@@ -25,3 +25,16 @@ export const ACTION_VIEWS: Record<ActionStatus, StatusView> = {
 
 export const isActive = (status: ExerciseStatus) =>
   status === "running" || status === "paused" || status === "stopping";
+
+export const CONFIDENCES: Record<Confidence, string> = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+export const REASONS: Record<MatchReason, string> = {
+  same_endpoint: "It comes from the agent on this computer.",
+  in_time_window: "It falls within the time window of the exercise.",
+  names_activity: "It names an account or file that the exercise used.",
+  rule_fits: "Its rule fits this scenario.",
+};

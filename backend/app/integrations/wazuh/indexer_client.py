@@ -42,11 +42,13 @@ class AlertQuery:
     severity: Severity | None = None
     rule_id: str | None = None
     agent: str | None = None
+    agent_id: str | None = None  # exact, unlike ``agent``
     text: str | None = None
     sort: Literal["timestamp", "level"] = "timestamp"
     order: Literal["asc", "desc"] = "desc"
     offset: int = 0
     limit: int = 50
+    full_documents: bool = False
 
 
 class IndexerClient:
@@ -114,6 +116,8 @@ def build_search_body(query: AlertQuery) -> dict[str, Any]:
     ]
     if query.rule_id:
         filters.append({"term": {"rule.id": query.rule_id}})
+    if query.agent_id:
+        filters.append({"term": {"agent.id": query.agent_id}})
     if query.agent:
         filters.append(
             {
@@ -151,6 +155,8 @@ def build_search_body(query: AlertQuery) -> dict[str, Any]:
             }
         },
     }
+    if query.full_documents:
+        del body["_source"]
     if query.severity:
         # Applied after the aggregation, so the severity counts still cover every level.
         body["post_filter"] = _level_range(query.severity)

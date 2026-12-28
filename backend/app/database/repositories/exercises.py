@@ -1,9 +1,10 @@
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database.models import Exercise, SimulationAction
+from app.database.models import Exercise, ExerciseAlert, SimulationAction
 
 
 class ExerciseRepository:
@@ -26,3 +27,20 @@ class ExerciseRepository:
 
     def action(self, action_id: int) -> SimulationAction | None:
         return self._session.get(SimulationAction, action_id)
+
+    def next_wazuh_start(self, after: datetime) -> datetime | None:
+        return self._session.scalar(
+            select(func.min(Exercise.started_at)).where(
+                Exercise.started_at > after, Exercise.agent_id.is_not(None)
+            )
+        )
+
+    def alerts(self, exercise_id: str) -> Sequence[ExerciseAlert]:
+        return self._session.scalars(
+            select(ExerciseAlert)
+            .where(ExerciseAlert.exercise_id == exercise_id)
+            .order_by(ExerciseAlert.alert_time, ExerciseAlert.id)
+        ).all()
+
+    def add_alert(self, alert: ExerciseAlert) -> None:
+        self._session.add(alert)

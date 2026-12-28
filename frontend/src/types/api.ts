@@ -224,3 +224,35 @@ export interface ExerciseDetail extends ExerciseSummary {
   actions: SimulationAction[];
   synthetic_records: SyntheticRecord[];
 }
+
+export interface Agent {
+  id: string;
+  name: string;
+  ip: string | null;
+  status: string;
+  has_local_name: boolean;
+}
+
+export interface Endpoint {
+  chosen: { id: string; name: string } | null;
+}
+
+export type Confidence = "high" | "medium" | "low";
+export type MatchReason = "same_endpoint" | "in_time_window" | "names_activity" | "rule_fits";
+
+export interface RelatedAlert {
+  alert: AlertDetail;
+  confidence: Confidence;
+  reasons: MatchReason[];
+}
+
+export interface ExerciseAlerts {
+  agent_id: string;
+  agent_name: string | null;
+  window_start: string;
+  window_end: string;
+  is_open: boolean;
+  checked_at: string | null;
+  is_complete: boolean;
+  items: RelatedAlert[];
+}

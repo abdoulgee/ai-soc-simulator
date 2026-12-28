@@ -2,8 +2,14 @@ from typing import Literal
 
 from fastapi import APIRouter
 
-from app.api.dependencies import ExerciseServiceDep
-from app.schemas.exercises import ExerciseDetail, ExerciseInput, ExerciseSummary, StartInput
+from app.api.dependencies import CorrelationServiceDep, ExerciseServiceDep
+from app.schemas.exercises import (
+    ExerciseAlerts,
+    ExerciseDetail,
+    ExerciseInput,
+    ExerciseSummary,
+    StartInput,
+)
 
 router = APIRouter(prefix="/exercises", tags=["exercises"])
 
@@ -44,6 +50,18 @@ async def resume_exercise(exercise_id: str, service: ExerciseServiceDep) -> Exer
 async def stop_exercise(exercise_id: str, service: ExerciseServiceDep) -> ExerciseDetail:
     """Also discards an exercise that was not started."""
     return await service.stop(exercise_id)
+
+
+@router.get("/{exercise_id}/alerts")
+async def get_alerts(exercise_id: str, service: CorrelationServiceDep) -> ExerciseAlerts:
+    """The alerts found so far, from the stored copies."""
+    return await service.get(exercise_id)
+
+
+@router.post("/{exercise_id}/alerts/refresh")
+async def refresh_alerts(exercise_id: str, service: CorrelationServiceDep) -> ExerciseAlerts:
+    """Search the Wazuh Indexer again for alerts of this exercise."""
+    return await service.refresh(exercise_id)
 
 
 @router.post("/{exercise_id}/actions/{action_id}/{decision}")

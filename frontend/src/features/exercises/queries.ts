@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { isActive } from "@/features/exercises/labels";
 import { api } from "@/services/api-client";
-import type { ApprovalMode, ExerciseCommand, ExerciseDetail } from "@/types/api";
+import type { ApprovalMode, ExerciseAlerts, ExerciseCommand, ExerciseDetail } from "@/types/api";
 
 const LIST = ["exercises"];
 
@@ -23,12 +23,50 @@ export function useExercise(id: string) {
   });
 }
 
+interface AlertSearch {
+  alerts: ExerciseAlerts;
+  /** Set when Wazuh could not be searched. The alerts found earlier are still valid. */
+  error: Error | null;
+}
+
+/** Stored alerts, plus a new search while more alerts can still arrive. */
+export function useExerciseAlerts(id: string) {
+  return useQuery({
+    queryKey: [...LIST, id, "alerts"],
+    queryFn: async ({ signal }): Promise<AlertSearch> => {
+      const alerts = await api.exerciseAlerts(id, signal);
+      const { checked_at: checked, window_end: end } = alerts;
+      const isFinal = checked !== null && Date.parse(checked) >= Date.parse(end);
+      if (isFinal) return { alerts, error: null };
+      try {
+        return { alerts: await api.refreshExerciseAlerts(id, signal), error: null };
+      } catch (error) {
+        signal.throwIfAborted();
+        return { alerts, error: error instanceof Error ? error : new Error(String(error)) };
+      }
+    },
+    refetchInterval: ({ state }) => (state.data?.alerts.is_open ? 15_000 : false),
+  });
+}
+
+export function useSearchAlertsAgain(id: string) {
+  const client = useQueryClient();
+  const queryKey = [...LIST, id, "alerts"];
+  return useMutation({
+    mutationFn: async () => {
+      await client.cancelQueries({ queryKey });
+      return api.refreshExerciseAlerts(id);
+    },
+    onSuccess: (alerts) => client.setQueryData<AlertSearch>(queryKey, { alerts, error: null }),
+  });
+}
+
 function useStoreExercise() {
   const client = useQueryClient();
   return async (exercise: ExerciseDetail) => {
     const queryKey = [...LIST, exercise.id];
     // A poll that began before the change would bring the old state back.
-    await client.cancelQueries({ queryKey });
+    await client.cancelQueries({ queryKey, exact: true });
     client.setQueryData(queryKey, exercise);
     void client.invalidateQueries({ queryKey: LIST, exact: true });
   };

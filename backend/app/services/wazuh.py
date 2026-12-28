@@ -1,7 +1,8 @@
 """Wazuh connection settings, connection checks and alert retrieval."""
 
+import socket
 from collections.abc import Awaitable, Callable
-from typing import cast
+from typing import Any, cast
 
 from starlette.concurrency import run_in_threadpool
 
@@ -10,6 +11,7 @@ from app.core.secrets import SecretStore
 from app.database.database import Database
 from app.database.models import WazuhConnection, utc_now
 from app.database.repositories.audit import AuditRepository
+from app.database.repositories.settings import SettingsRepository
 from app.database.repositories.wazuh import WazuhConnectionRepository
 from app.integrations.wazuh.errors import WazuhError, invalid_response
 from app.integrations.wazuh.indexer_client import AlertQuery, IndexerClient, read_hits
@@ -18,13 +20,18 @@ from app.integrations.wazuh.normalizer import normalise, normalise_detail
 from app.integrations.wazuh.transport import ConnectionConfig, TlsMode
 from app.schemas.alerts import AlertDetail, AlertPage, SeverityCounts
 from app.schemas.wazuh import (
+    Agent,
     ConnectionCheck,
     ConnectionInput,
     ConnectionKind,
     ConnectionOutput,
     ConnectionsOutput,
+    LocalEndpoint,
     certificate_fingerprint,
 )
+
+# The Wazuh agent on this computer, as {"id", "name"}.
+LOCAL_AGENT = "wazuh.local_agent"
 
 
 def _secret_name(kind: ConnectionKind) -> str:
@@ -76,6 +83,11 @@ class WazuhService:
                 if certificate is None:
                     raise AppError("certificate_required", "Choose a certificate file.", 422)
 
+            if kind == "manager" and (
+                connection is None or (connection.host, connection.port) != (data.host, data.port)
+            ):
+                # Agent IDs of one Manager mean nothing on another.
+                SettingsRepository(session).set(LOCAL_AGENT, None)
             if connection is None:
                 connection = WazuhConnection(kind=kind)
                 repository.add(connection)
@@ -102,6 +114,8 @@ class WazuhService:
         with self._database.session() as session:
             repository = WazuhConnectionRepository(session)
             repository.delete(self._require(repository, kind))
+            if kind == "manager":
+                SettingsRepository(session).set(LOCAL_AGENT, None)
             AuditRepository(session).record("wazuh.connection.deleted", kind=kind)
             session.flush()
             self._secrets.delete(_secret_name(kind))
@@ -159,12 +173,84 @@ class WazuhService:
                 )  # fmt: skip
             raise invalid_response() from error
 
+    async def alert_documents(self, query: AlertQuery) -> list[dict[str, Any]]:
+        """Matching alerts exactly as the Indexer stores them."""
+        return read_hits(await self._query_indexer(lambda client: client.search(query)))
+
     async def alert(self, index: str, document_id: str) -> AlertDetail:
         hit = await self._query_indexer(lambda client: client.get_alert(index, document_id))
         detail = normalise_detail(hit) if hit else None
         if detail is None:
             raise AppError("not_found", "This alert no longer exists in the Wazuh Indexer.", 404)
         return detail
+
+    # The computer that the application runs on.
+
+    async def agents(self) -> list[Agent]:
+        config = await run_in_threadpool(self._config, "manager")
+        client = ManagerClient(config)
+        try:
+            items = await client.agents()
+        finally:
+            await client.aclose()
+        host = _short(socket.gethostname())
+        agents = []
+        for item in items:
+            agent_id, name = item.get("id"), item.get("name")
+            if isinstance(agent_id, str) and isinstance(name, str):
+                ip, status = item.get("ip"), item.get("status")
+                agents.append(
+                    Agent(
+                        id=agent_id,
+                        name=name,
+                        ip=ip if isinstance(ip, str) else None,
+                        status=status if isinstance(status, str) else "unknown",
+                        has_local_name=_short(name) == host,
+                    )
+                )
+        return agents
+
+    def local_endpoint(self) -> LocalEndpoint | None:
+        with self._database.session() as session:
+            saved = SettingsRepository(session).get(LOCAL_AGENT)
+            return LocalEndpoint(**saved) if saved else None
+
+    async def choose_endpoint(self, agent_id: str) -> LocalEndpoint:
+        agent = next((a for a in await self.agents() if a.id == agent_id), None)
+        if agent is None:
+            raise AppError("not_found", "This agent does not exist in your Wazuh Manager.", 404)
+        endpoint = LocalEndpoint(id=agent.id, name=agent.name)
+        await run_in_threadpool(self._save_endpoint, endpoint)
+        return endpoint
+
+    def _save_endpoint(self, endpoint: LocalEndpoint) -> None:
+        with self._database.session() as session:
+            SettingsRepository(session).set(LOCAL_AGENT, endpoint.model_dump())
+            AuditRepository(session).record("wazuh.endpoint.chosen", agent=endpoint.id)
+
+    async def require_active_endpoint(self) -> LocalEndpoint:
+        """The chosen agent, after confirming that it is the same one and that it is connected."""
+        endpoint = await run_in_threadpool(self.local_endpoint)
+        if endpoint is None:
+            raise AppError(
+                "endpoint_not_chosen",
+                "Choose the Wazuh agent of this computer under Integrations first.",
+                409,
+            )
+        agent = next((a for a in await self.agents() if a.id == endpoint.id), None)
+        if agent is None or agent.name != endpoint.name:
+            raise AppError(
+                "endpoint_changed",
+                "The chosen agent no longer exists in Wazuh. Choose it again under Integrations.",
+                409,
+            )
+        if agent.status != "active":
+            raise AppError(
+                "endpoint_not_active",
+                f"The Wazuh agent {agent.name} is not active, so nothing would be recorded.",
+                409,
+            )
+        return endpoint
 
     async def _query_indexer[T](self, call: Callable[[IndexerClient], Awaitable[T]]) -> T:
         config = await run_in_threadpool(self._config, "indexer")
@@ -268,6 +354,10 @@ class WazuhService:
             certificate_fingerprint=certificate_fingerprint(pem) if pem else None,
             check=_check(connection),
         )
+
+
+def _short(host: str) -> str:
+    return host.split(".")[0].lower()
 
 
 def _check(connection: WazuhConnection | None) -> ConnectionCheck:

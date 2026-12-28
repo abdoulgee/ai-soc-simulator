@@ -103,3 +103,24 @@ class ConnectionsOutput(BaseModel):
     manager: ConnectionOutput | None
     indexer: ConnectionOutput | None
     secret_storage: Literal["keyring", "file"]
+
+
+class Agent(BaseModel):
+    id: str
+    name: str
+    ip: str | None
+    status: str  # Wazuh's own value, such as "active" or "disconnected"
+    has_local_name: bool  # a hint only: the name equals this computer's host name
+
+
+class LocalEndpoint(BaseModel):
+    id: str
+    name: str
+
+
+class EndpointInput(BaseModel):
+    agent_id: str = Field(pattern=r"^\d{3,10}$")
+
+
+class EndpointOutput(BaseModel):
+    chosen: LocalEndpoint | None

@@ -9,11 +9,14 @@ from app.core.exceptions import AppError
 from app.integrations.wazuh.indexer_client import ALERT_INDEX_NAME, MAX_RESULT_WINDOW, AlertQuery
 from app.schemas.alerts import AlertDetail, AlertPage, SeverityName
 from app.schemas.wazuh import (
+    Agent,
     ConnectionCheck,
     ConnectionInput,
     ConnectionKind,
     ConnectionOutput,
     ConnectionsOutput,
+    EndpointInput,
+    EndpointOutput,
 )
 
 router = APIRouter(prefix="/wazuh", tags=["wazuh"])
@@ -40,6 +43,22 @@ def delete_connection(kind: ConnectionKind, service: WazuhServiceDep) -> None:
 async def test_connection(kind: ConnectionKind, service: WazuhServiceDep) -> ConnectionCheck:
     """Check the saved details. A failed check is a normal result, not an HTTP error."""
     return await service.check(kind)
+
+
+@router.get("/agents")
+async def list_agents(service: WazuhServiceDep) -> list[Agent]:
+    return await service.agents()
+
+
+@router.get("/endpoint")
+def get_endpoint(service: WazuhServiceDep) -> EndpointOutput:
+    """The agent that monitors this computer. Local exercises may only act there."""
+    return EndpointOutput(chosen=service.local_endpoint())
+
+
+@router.put("/endpoint")
+async def choose_endpoint(data: EndpointInput, service: WazuhServiceDep) -> EndpointOutput:
+    return EndpointOutput(chosen=await service.choose_endpoint(data.agent_id))
 
 
 @router.get("/alerts")

@@ -3,7 +3,7 @@
 `TECHNICAL_ARCHITECTURE.md` describes the target design. This file records what exists and the
 decisions made along the way.
 
-## Built so far (Phases 1 to 4)
+## Built so far (Phases 1 to 5)
 
 ```
 backend/
@@ -13,7 +13,8 @@ backend/
     api/               routes and dependencies
     core/              settings, logging, errors, security middleware, frontend serving
     database/          engine, models, migrations, repositories
-    engine/            scenarios, action catalogue, safety controller, executor, orchestrator
+    engine/            scenarios, action catalogue, safety controller, executor, orchestrator,
+                       alert correlation
       actions/         reviewed handlers, the only code that acts on the computer
     scenarios/         built-in scenario files
     integrations/wazuh/  Manager and Indexer clients, normalisation
@@ -29,8 +30,8 @@ frontend/src/
 scripts/               setup, start, dev, check
 ```
 
-Tables: `settings` (non-secret values only), `audit_logs`, `wazuh_connections`, `exercises` and
-`simulation_actions`. Each later phase adds its own tables.
+Tables: `settings` (non-secret values only), `audit_logs`, `wazuh_connections`, `exercises`,
+`simulation_actions` and `exercise_alerts`. Each later phase adds its own tables.
 
 ## How an exercise runs
 
@@ -56,6 +57,23 @@ scenario action_plan -> SafetyController -> approval (manual mode) -> SafetyCont
 does the same. After a crash, the next start cleans up and marks the exercise as cancelled. Nothing
 is ever resumed automatically.
 
+## How alerts are related to an exercise
+
+The search covers one agent, from the start of the exercise until 10 minutes after its end, or until
+the next Wazuh exercise starts. Being in that window is never enough. An alert must also match:
+
+| Match | The alert names an account or file that the exercise used | Its rule is expected by the scenario |
+| --- | --- | --- |
+| High | yes | yes |
+| Medium | yes | no |
+| Low | no | yes |
+
+- Names are compared as whole words, and files by their full path.
+- Matching alerts are copied unchanged, because Wazuh may delete its own copy later.
+- The API gives general reasons. It does not reveal the scenario's rule IDs or evidence IDs.
+- One search reads up to 2,000 alerts. The page says so when there were more.
+- Alert times come from the Wazuh server. Its clock and this computer's clock must agree.
+
 ## Decisions
 
 - **One process.** The backend serves the built frontend. Node.js is needed to build, not to run.
@@ -76,7 +94,7 @@ is ever resumed automatically.
 - **One connection of each kind.** `PUT /wazuh/connections/{kind}` replaces the
   `POST /wazuh/connections` of the original design.
 - **Saved passwords stay with their server.** Changing the host or port requires the password again.
-- **Alerts are read live, not copied.** The `alerts` table arrives with correlation in Phase 5.
+- **Only related alerts are copied.** The SOC Dashboard always reads live from the Indexer.
 - **Incomplete searches are errors.** Partial Indexer results would look like missing alerts.
 - **Scenario files are the only source.** There is no `scenarios` table. An exercise will store the
   scenario's ID, version and ground truth when it starts, so later edits cannot change its score.
@@ -89,14 +107,16 @@ is ever resumed automatically.
 - **`completed` describes the simulation.** The investigation gets its own state in Phase 6.
 - **One exercise at a time.** Activity from two exercises could not be told apart in Wazuh.
 - **Pausing stops the clock** for the time limit.
+- **The user chooses the local agent.** A matching host name is only suggested, because names are not
+  unique. The choice is dropped when the Manager's address changes.
 - **Polling instead of WebSockets.** One local user and one request a second need no second channel.
 - **TypeScript 6.0.** `typescript-eslint` does not support TypeScript 7 yet.
 
 ## Still to do
 
 - Phase 2: run `tests/live` against a real Wazuh 4.14 server.
-- Phase 5: `GET /wazuh/agents`, needed to choose authorised targets.
 - Later: an adapter for Wazuh 5.
 - Phase 4: run the native exercises against the real SSH server and a real Wazuh agent.
+- Phase 5: confirm the matching rules with real alerts from Wazuh 4.14.
 - If WebSockets are added: check `Origin` on them; the current guard covers HTTP only.
 - Phase 11: the migrations folder is read from the source tree, so packaging must include it.

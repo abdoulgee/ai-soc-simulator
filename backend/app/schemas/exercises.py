@@ -5,8 +5,10 @@ from pydantic import BaseModel, Field
 
 from app.database.models import Exercise
 from app.engine.action_catalog import ActionCatalogue
+from app.engine.correlation import Confidence, Reason
 from app.engine.lifecycle import ActionStatus, ExerciseStatus
 from app.engine.scenario_schema import Scenario, Severity, TelemetryMode
+from app.schemas.alerts import AlertDetail
 
 
 class ExerciseInput(BaseModel):
@@ -58,6 +60,23 @@ class SyntheticRecord(BaseModel):
     title: str
     host: str
     log: str
+
+
+class RelatedAlert(BaseModel):
+    alert: AlertDetail  # from the stored, unchanged copy
+    confidence: Confidence
+    reasons: list[Reason]
+
+
+class ExerciseAlerts(BaseModel):
+    agent_id: str
+    agent_name: str | None
+    window_start: datetime
+    window_end: datetime
+    is_open: bool  # more alerts may still arrive
+    checked_at: datetime | None
+    is_complete: bool
+    items: list[RelatedAlert]
 
 
 class ExerciseDetail(ExerciseSummary):
