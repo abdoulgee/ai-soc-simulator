@@ -69,7 +69,8 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 5, alert correlation:** implemented and tested against a simulated server, **not yet with real alerts**.
 - **Phase 6, investigations:** complete. Mark evidence, write notes, answer the questions and submit.
 - **Phase 7, evaluation:** complete. A submitted investigation gets a score out of 100 by fixed rules, with correct and missed findings, an explanation and advice.
-- Reports and AI are **not implemented yet**, and the application says so in those sections.
+- **Phase 8, optional AI:** implemented for local models and for Claude. AI can vary an exercise within fixed rules and explain a result, but never run commands or change a score. Tested with a stand-in, **not yet with a real model**. See `docs/ai.md`.
+- Reports are **not implemented yet**, and the application says so in that section.
 
 ## Getting Started
 
@@ -94,6 +95,7 @@ See `docs/wazuh.md` for which Wazuh version to install and how to connect it, an
 - `CLAUDE.md` — Instructions for Claude Code.
 - `docs/setup.md` — Setup, configuration and troubleshooting.
 - `docs/wazuh.md` — Installing and connecting Wazuh.
+- `docs/ai.md` — The optional AI provider, and what it receives.
 - `docs/scenarios.md` — Writing scenarios.
 - `docs/architecture.md` — What is built so far, and the decisions behind it.
 - `docs/api.md` — Implemented API endpoints.

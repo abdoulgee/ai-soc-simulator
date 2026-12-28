@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    ai,
     evaluations,
     exercises,
     health,
@@ -22,3 +23,4 @@ api_router.include_router(scenarios.router)
 api_router.include_router(exercises.router)
 api_router.include_router(investigations.router)
 api_router.include_router(evaluations.router)
+api_router.include_router(ai.router)

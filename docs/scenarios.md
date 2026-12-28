@@ -28,6 +28,7 @@ Start from an existing file:
 | `required_wazuh_sources` | Log sources that Wazuh must collect |
 | `allowed_action_ids` | Registered actions that may run. Never commands. |
 | `action_plan` | The actions to run, in order. Each has an `action_id`, its `parameters` and `delay_seconds` to wait first. Part of the hidden ground truth. |
+| `ai_planning` | Optional. What an AI model may vary. See below. |
 | `execution_limits` | `maximum_duration_seconds` (60 to 3600) and `maximum_actions` (0 to 50) |
 | `cleanup_policy` | `mode` is `none` or `automatic`, with a `description` |
 | `expected_evidence` | What the analyst should find: Wazuh `rule_ids`, or synthetic `event_ids` |
@@ -49,6 +50,22 @@ rejected when the file is loaded. A new action needs a reviewed handler in
 `backend/app/engine/actions`; a scenario file cannot add one.
 
 OpenSSH slows down clients that fail repeatedly. Leave at least 8 seconds between login attempts.
+
+## AI variations
+
+`ai_planning` lets an AI model write a different plan within fixed rules:
+
+| Field | Meaning |
+| --- | --- |
+| `sequence` | The actions in their order, each with a `minimum` and `maximum` number of repetitions |
+| `parameters` | `same` or `different` for all actions |
+| `minimum_delay_seconds`, `maximum_delay_seconds` | The range for every pause |
+| `guidance` | Advice for the model |
+
+**The correct answers, the expected evidence and the safety notes must be true for every plan that
+the rules permit.** Check the extremes: the fewest actions with the longest pauses must still raise
+the expected Wazuh rules. The scenario's own plan must follow the rules too. Leave the field out if
+this is not possible. Synthetic scenarios cannot have it.
 
 ## Ground truth and scoring
 

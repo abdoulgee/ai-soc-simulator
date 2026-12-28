@@ -19,9 +19,9 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `GET /scenarios/{id}` | One scenario, without its ground truth. |
 | `POST /scenarios/validate` | Check scenario YAML sent as `content`. Returns `valid` and `problems`; stores nothing. |
 | `GET /exercises` | Recent exercises, newest first. |
-| `POST /exercises` | Create an exercise from `scenario_id`. `approval_mode` is `automatic` (default) or `manual`. Nothing runs yet. |
+| `POST /exercises` | Create an exercise from `scenario_id`. `approval_mode` is `automatic` (default) or `manual`. `planned_by` is `scenario` (default) or `ai`. Nothing runs yet. |
 | `GET /exercises/{id}` | Status, simulation actions and synthetic records. Poll it while the exercise is active. |
-| `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true`, two passed Wazuh checks and an active agent on this computer. |
+| `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true`, two passed Wazuh checks and an active agent on this computer. With `planned_by: "ai"`, the AI provider is asked for the plan first, which can take minutes. |
 | `POST /exercises/{id}/pause`, `/resume` | Hold and continue. A running action finishes first. |
 | `POST /exercises/{id}/stop` | Cancel the current action, clean up and end. Discards an exercise that has not started. |
 | `POST /exercises/{id}/actions/{action_id}/approve`, `/reject` | Decide on the action that is waiting. |
@@ -31,6 +31,12 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `PUT /exercises/{id}/investigation` | Save the whole draft. `revision` must be the latest one. |
 | `POST /exercises/{id}/investigation/submit` | Submit that `revision`. Final. The work is scored in the same step. |
 | `GET /exercises/{id}/evaluation` | Score, findings, correct answers and recommendations. Only after submission. |
+| `GET /exercises/{id}/coaching` | The stored AI explanation, or `null`. |
+| `POST /exercises/{id}/coaching` | Ask the AI provider for an explanation. Only after submission. Replaces the earlier one. Never changes the evaluation. |
+| `GET`, `PUT`, `DELETE /ai/provider` | The AI provider, without its key. Leave out `api_key` to keep the saved one. |
+| `PUT /ai/provider/enabled` | Turn AI on or off with `enabled`. |
+| `POST /ai/provider/test` | Check the saved provider by listing its models. A failed check returns 200 with `state: "check_failed"`. |
+| `GET /ai/provider/models` | Model names that the provider offers. |
 
 Exercise requests that do not fit the current state return 409: `invalid_state`, `exercise_active`,
 `wazuh_not_ready`, `endpoint_not_chosen`, `endpoint_changed`, `endpoint_not_active`,
@@ -41,6 +47,11 @@ Searches reach the first 10,000 matches. Failures from Wazuh return 502 with one
 `connection_refused`, `connection_failed`, `host_not_found`, `timeout`, `tls_error`,
 `authentication_failed`, `permission_denied`, `rate_limited`, `unsupported_version`, `query_error`,
 `server_error`, `invalid_response`, `response_too_large`.
+
+AI requests return 409 with `ai_not_configured`, `ai_disabled` or `ai_busy`, and 422 with
+`ai_planning_not_supported`. Failures of the provider return 502 with codes such as
+`authentication_failed`, `model_not_found`, `rate_limited`, `timeout`, `refused`, `invalid_response`
+or `invalid_plan`.
 
 Every error has the same shape:
 

@@ -3,16 +3,14 @@ import { Button } from "@/components/common/Button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CONTROL_CLASS, Field, TextField } from "@/components/common/Field";
 import { Panel } from "@/components/common/Panel";
-import { StatusIndicator } from "@/components/common/StatusIndicator";
+import { CheckResult } from "@/features/integrations/CheckResult";
 import {
   useDeleteConnection,
   useSaveConnection,
   useTestConnection,
 } from "@/features/integrations/queries";
-import { CHECK_VIEWS } from "@/features/system/queries";
 import { ApiError } from "@/services/api-client";
-import type { Connection, ConnectionCheck, ConnectionKind, TlsMode } from "@/types/api";
-import { formatDateTime } from "@/utils/format";
+import type { Connection, ConnectionKind, TlsMode } from "@/types/api";
 
 const KINDS = {
   manager: {
@@ -53,23 +51,6 @@ const TLS_MODES: { value: TlsMode; label: string; hint: string }[] = [
 ];
 
 const needsCertificate = (mode: TlsMode) => mode === "pinned" || mode === "custom_ca";
-
-function CheckResult({ check }: { check: ConnectionCheck }) {
-  return (
-    <div role="status" className="space-y-0.5">
-      <StatusIndicator {...CHECK_VIEWS[check.state]} />
-      {check.message && <p>{check.message}</p>}
-      {check.checked_at && (
-        <p className="text-[13px] text-muted">
-          Checked {formatDateTime(check.checked_at)}.
-          {check.state === "check_failed" &&
-            check.last_success_at &&
-            ` Last worked ${formatDateTime(check.last_success_at)}.`}
-        </p>
-      )}
-    </div>
-  );
-}
 
 interface Props {
   kind: ConnectionKind;

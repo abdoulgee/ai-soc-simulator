@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
+import { AiExplanation } from "@/features/ai/AiExplanation";
 import { useEvaluation } from "@/features/investigations/queries";
 import type { Evaluation, Finding, PerformanceLevel, ScoreCategory } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
@@ -257,6 +258,7 @@ export function Results({ exerciseId, submittedAt }: Props) {
           </ul>
         </Panel>
       )}
+      <AiExplanation exerciseId={exerciseId} findings={result.findings} />
       <p className="flex flex-wrap gap-x-5">
         <Link to="?view=evidence" className="underline underline-offset-2">
           Review your evidence

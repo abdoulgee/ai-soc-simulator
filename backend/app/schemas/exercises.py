@@ -11,11 +11,15 @@ from app.engine.scenario_schema import Scenario, Severity, TelemetryMode
 from app.schemas.alerts import AlertDetail
 from app.schemas.investigations import InvestigationStatus, investigation_status
 
+PlannedBy = Literal["scenario", "ai"]
+
 
 class ExerciseInput(BaseModel):
     scenario_id: str = Field(max_length=64)
     # "manual" asks the user before every single action.
     approval_mode: Literal["automatic", "manual"] = "automatic"
+    # "ai" lets the AI provider vary the plan within the scenario's rules.
+    planned_by: PlannedBy = "scenario"
 
 
 class StartInput(BaseModel):
@@ -92,6 +96,8 @@ class ExerciseDetail(ExerciseSummary):
     description: str
     telemetry_mode: TelemetryMode
     approval_mode: Literal["automatic", "manual"]
+    planned_by: PlannedBy
+    plan_summary: str | None  # the AI model's own words
     planned_actions: int
     actions: list[ActionOutput]
     synthetic_records: list[SyntheticRecord]
@@ -117,6 +123,8 @@ class ExerciseDetail(ExerciseSummary):
             description=scenario.description,
             telemetry_mode=scenario.telemetry_mode,
             approval_mode="manual" if exercise.approval_mode == "manual" else "automatic",
+            planned_by="ai" if exercise.planned_by == "ai" else "scenario",
+            plan_summary=exercise.plan_summary,
             planned_actions=len(scenario.action_plan),
             actions=actions,
             synthetic_records=synthetic_records(scenario, exercise.started_at),

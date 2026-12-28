@@ -13,13 +13,13 @@ from app.database.database import Database
 from app.database.migrations import current_revision, head_revision
 from app.database.models import utc_now
 from app.schemas.system import (
-    AiProviderStatus,
     DatabaseHealth,
     HealthResponse,
     Integrations,
     SetupStatusResponse,
     SystemInfoResponse,
 )
+from app.services.ai import AiService
 from app.services.wazuh import WazuhService
 
 logger = logging.getLogger(__name__)
@@ -31,9 +31,11 @@ class SystemService:
         settings: Settings,
         database: Database,
         wazuh: WazuhService,
+        ai: AiService,
         started_at: datetime,
     ) -> None:
         self._wazuh = wazuh
+        self._ai = ai
         self._settings = settings
         self._database = database
         self._started_at = started_at
@@ -87,7 +89,7 @@ class SystemService:
             integrations=Integrations(
                 wazuh_manager=checks["manager"],
                 wazuh_indexer=checks["indexer"],
-                ai_provider=AiProviderStatus(),
+                ai_provider=self._ai.status(),
             ),
         )
 

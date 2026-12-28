@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { StatusTone } from "@/components/common/StatusIndicator";
 import { api } from "@/services/api-client";
-import type { ConnectionCheck } from "@/types/api";
+import type { SystemInfo } from "@/types/api";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -29,9 +29,12 @@ export interface StatusView {
 const CHECKING: StatusView = { tone: "neutral", label: "Checking" };
 const UNKNOWN: StatusView = { tone: "neutral", label: "Unknown" };
 
+type CheckState = SystemInfo["integrations"]["ai_provider"]["state"];
+
 /** Describes the most recent check. It is a past result, so it never claims "Connected". */
-export const CHECK_VIEWS: Record<ConnectionCheck["state"], StatusView> = {
+export const CHECK_VIEWS: Record<CheckState, StatusView> = {
   not_configured: { tone: "neutral", label: "Not configured" },
+  disabled: { tone: "neutral", label: "Turned off" },
   not_checked: { tone: "neutral", label: "Not checked" },
   check_passed: { tone: "success", label: "Check passed" },
   check_failed: { tone: "critical", label: "Check failed" },
@@ -65,7 +68,7 @@ export function useSystemStatus() {
   }
 
   const integrations = info.data?.integrations;
-  const integration = (state?: ConnectionCheck["state"]): StatusView => {
+  const integration = (state?: CheckState): StatusView => {
     if (health.isError || info.isError) return UNKNOWN;
     return state ? CHECK_VIEWS[state] : CHECKING;
   };

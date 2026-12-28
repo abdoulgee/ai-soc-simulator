@@ -3,7 +3,7 @@
 `TECHNICAL_ARCHITECTURE.md` describes the target design. This file records what exists and the
 decisions made along the way.
 
-## Built so far (Phases 1 to 6)
+## Built so far (Phases 1 to 8)
 
 ```
 backend/
@@ -17,6 +17,7 @@ backend/
                        alert correlation
       actions/         reviewed handlers, the only code that acts on the computer
     scenarios/         built-in scenario files
+    ai/                provider interface, adapters, planner and coach
     integrations/wazuh/  Manager and Indexer clients, normalisation
     schemas/           API contracts
     services/          application logic
@@ -25,13 +26,14 @@ backend/
 frontend/src/
   app/                 router, providers
   components/          layout, navigation, common
-  features/            overview, alerts, integrations, scenarios, exercises, investigations, settings, system status
+  features/            overview, alerts, integrations, scenarios, exercises, investigations, ai, settings, system status
   hooks/ services/ types/ utils/ styles/
 scripts/               setup, start, dev, check
 ```
 
 Tables: `settings` (non-secret values only), `audit_logs`, `wazuh_connections`, `exercises`,
-`simulation_actions`, `exercise_alerts`, `investigations` and `evaluations`. Each later phase adds its own tables.
+`simulation_actions`, `exercise_alerts`, `investigations`, `evaluations`, `ai_providers` and
+`coaching_reports`. Each later phase adds its own tables.
 
 ## How an exercise runs
 
@@ -41,7 +43,7 @@ scenario action_plan -> SafetyController -> approval (manual mode) -> SafetyCont
 
 - The **safety controller** checks the shape of the proposal, that the action is registered, that the
   scenario permits it, the target, the parameters, the action and time limits, and the risk. It checks
-  again right before the action runs. AI proposals (Phase 8) must take the same path.
+  again right before the action runs. Actions planned by AI take the same path.
 - The **executor** accepts only the controller's approval object, runs one action at a time, and
   applies the action's timeout.
 - The **orchestrator** owns the lifecycle. Every state change is checked, stored and audited together.
@@ -93,7 +95,24 @@ result. Submitting and scoring happen in one transaction. The complete result is
 submitted before scoring existed are scored when their results are first opened.
 
 `GET /exercises/{id}/evaluation` is the only endpoint that reveals the ground truth, and it refuses to
-answer before the submission. AI explanations (Phase 8) may read a result but must never write one.
+answer before the submission. The AI explanation, which discusses the result, has the same condition.
+
+## How AI is used
+
+`ai/provider.py` defines a small interface: generate one JSON object that fits a schema, and list the
+models. Two adapters implement it: Claude through the official SDK, and any server with the Chat
+Completions API. Nothing outside `ai/providers` knows which one is in use.
+
+- **Planner.** A scenario may contain `ai_planning` rules: the order and number of actions, the range
+  of the pauses, and whether parameters repeat. The rules are written so that the ground truth holds
+  for every plan within them. The model's answer is data. It is checked against the rules and against
+  the checks for scenario files, and it is corrected at most once. The accepted plan is stored in the
+  exercise before the start, and the safety controller then checks each action twice, as always.
+- **No silent fallback.** If the provider fails or the plan is not acceptable, the exercise does not
+  start, and the user may choose the fixed plan.
+- **Coach.** It reads the stored evaluation and writes only to `coaching_reports`. Advice on unknown
+  or already correct findings is dropped. The learner's report could contain instructions for the
+  model, but the output is only displayed as text and has no effect on anything else.
 
 ## Decisions
 
@@ -135,6 +154,10 @@ answer before the submission. AI explanations (Phase 8) may read a result but mu
 - **Stopped exercises cannot be submitted.** Their evidence may be incomplete, and a score would be
   unfair. The draft stays readable and editable.
 - **Polling instead of WebSockets.** One local user and one request a second need no second channel.
+- **One AI provider at a time.** `/ai/provider` replaces the `/ai/providers` list of the original
+  design. A choice for every request would add settings without a use.
+- **AI keys stay with their server**, like the Wazuh passwords. Plain HTTP is accepted only for this
+  computer. Redirects are not followed.
 - **TypeScript 6.0.** `typescript-eslint` does not support TypeScript 7 yet.
 
 ## Still to do
@@ -143,5 +166,6 @@ answer before the submission. AI explanations (Phase 8) may read a result but mu
 - Later: an adapter for Wazuh 5.
 - Phase 4: run the native exercises against the real SSH server and a real Wazuh agent.
 - Phase 5: confirm the matching rules with real alerts from Wazuh 4.14.
+- Phase 8: try a real local model and a real Claude key. Only stand-ins were used so far.
 - If WebSockets are added: check `Origin` on them; the current guard covers HTTP only.
 - Phase 11: the migrations folder is read from the source tree, so packaging must include it.

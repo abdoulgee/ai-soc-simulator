@@ -59,7 +59,8 @@ def configure_logging(level: str) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    # httpx logs every request URL at INFO.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # These log every request at INFO or DEBUG, which could include prompts.
+    for name in ("httpx", "httpx2", "anthropic"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     # Alembic logs at INFO each time the schema revision is read, which every health check does.
     logging.getLogger("alembic.runtime.migration").setLevel(logging.WARNING)

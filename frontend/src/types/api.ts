@@ -116,8 +116,44 @@ export interface SystemInfo {
   integrations: {
     wazuh_manager: ConnectionCheck;
     wazuh_indexer: ConnectionCheck;
-    ai_provider: { state: "not_configured" };
+    ai_provider: Omit<ConnectionCheck, "state"> & { state: ConnectionCheck["state"] | "disabled" };
   };
+}
+
+export type AiProviderKind = "anthropic" | "openai_compatible";
+
+export interface AiProvider {
+  kind: AiProviderKind;
+  base_url: string | null;
+  model: string;
+  has_api_key: boolean;
+  enabled: boolean;
+  /** Requests stay on this computer. */
+  is_local: boolean;
+  check: ConnectionCheck;
+}
+
+export interface AiSettings {
+  provider: AiProvider | null;
+  secret_storage: "keyring" | "file";
+}
+
+export interface AiProviderInput {
+  kind: AiProviderKind;
+  base_url?: string;
+  model: string;
+  api_key?: string;
+}
+
+/** AI-written text. It has no influence on the evaluation. */
+export interface Coaching {
+  origin: "ai";
+  model: string;
+  created_at: string;
+  overview: string;
+  findings: { finding_id: string; explanation: string }[];
+  report_feedback: string;
+  concepts: string[];
 }
 
 export type Difficulty = "beginner" | "intermediate" | "advanced";
@@ -154,6 +190,7 @@ export interface ScenarioDetail extends ScenarioSummary {
   permitted_actions: { id: string; description: string }[];
   maximum_duration_seconds: number;
   maximum_actions: number;
+  supports_ai_planning: boolean;
   safety_notes: string[];
   cleanup: string;
   expected_evidence: { source: "wazuh" | "synthetic"; description: string }[];
@@ -180,6 +217,8 @@ export type ActionStatus =
   | "failed"
   | "cancelled";
 export type ApprovalMode = "automatic" | "manual";
+/** "ai" means that an AI model varied the plan within the rules of the scenario. */
+export type PlannedBy = "scenario" | "ai";
 export type ExerciseCommand = "pause" | "resume" | "stop";
 
 export interface ExerciseSummary {
@@ -223,6 +262,9 @@ export interface ExerciseDetail extends ExerciseSummary {
   description: string;
   telemetry_mode: TelemetryMode;
   approval_mode: ApprovalMode;
+  planned_by: PlannedBy;
+  /** The AI model's own words. */
+  plan_summary: string | null;
   planned_actions: number;
   actions: SimulationAction[];
   synthetic_records: SyntheticRecord[];

@@ -14,7 +14,7 @@ def test_health_ok(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["database"]["schema_revision"] == body["database"]["expected_revision"] == "0006"
+    assert body["database"]["schema_revision"] == body["database"]["expected_revision"] == "0007"
 
 
 def test_health_reports_schema_mismatch(client: TestClient, settings: Settings) -> None:

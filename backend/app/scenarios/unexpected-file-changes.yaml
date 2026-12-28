@@ -3,7 +3,7 @@
 #   550 (level 7) Integrity checksum changed, T1565.001
 #   553 (level 7) File deleted, T1070.004 and T1485
 id: unexpected-file-changes
-version: 1
+version: 2
 name: Unexpected file changes
 summary: File integrity monitoring reports activity in a watched directory. Reconstruct what happened.
 description: >-
@@ -46,6 +46,15 @@ action_plan:
   - action_id: linux.training_file_delete
     parameters: { name: staff-export }
     delay_seconds: 30
+ai_planning:
+  sequence:
+    - { action_id: linux.training_file_create, minimum: 1, maximum: 1 }
+    - { action_id: linux.training_file_modify, minimum: 1, maximum: 3 }
+    - { action_id: linux.training_file_delete, minimum: 1, maximum: 1 }
+  parameters: same
+  minimum_delay_seconds: 20
+  maximum_delay_seconds: 60
+  guidance: Choose a name that a business document could have, and vary the pauses.
 execution_limits:
   maximum_duration_seconds: 900
   maximum_actions: 10

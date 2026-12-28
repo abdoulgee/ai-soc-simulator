@@ -21,8 +21,12 @@ class HealthResponse(BaseModel):
 
 
 class AiProviderStatus(BaseModel):
-    # Phase 8 adds real provider connections.
-    state: Literal["not_configured"] = "not_configured"
+    state: Literal["not_configured", "not_checked", "check_passed", "check_failed", "disabled"]
+    checked_at: datetime | None = None
+    last_success_at: datetime | None = None
+    error_code: str | None = None
+    message: str | None = None
+    version: str | None = None
 
 
 class Integrations(BaseModel):

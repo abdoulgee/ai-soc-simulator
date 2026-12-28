@@ -6,7 +6,10 @@ import { createQueryClient } from "@/app/query-client";
 import { routes } from "@/app/router";
 import type {
   Agent,
+  AiProvider,
+  AiProviderInput,
   AlertDetail,
+  Coaching,
   Connection,
   ConnectionCheck,
   ConnectionInput,
@@ -99,6 +102,7 @@ export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDet
     permitted_actions: [{ id: "linux.test_action", description: "Does a harmless test." }],
     maximum_duration_seconds: 600,
     maximum_actions: 12,
+    supports_ai_planning: false,
     safety_notes: ["Uses invented account names."],
     cleanup: "Nothing to clean up.",
     expected_evidence: [{ source: "wazuh", description: "Login alerts." }],
@@ -122,6 +126,8 @@ export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDet
     description: "A description.",
     telemetry_mode: "native",
     approval_mode: "automatic",
+    planned_by: "scenario",
+    plan_summary: null,
     planned_actions: 3,
     actions: [],
     synthetic_records: [],
@@ -189,10 +195,39 @@ export function makeEvaluation(changes: Partial<Evaluation> = {}): Evaluation {
   };
 }
 
+export function makeAiProvider(changes: Partial<AiProvider> = {}): AiProvider {
+  return {
+    kind: "openai_compatible",
+    base_url: "http://127.0.0.1:11434/v1",
+    model: "test-model",
+    has_api_key: false,
+    enabled: true,
+    is_local: true,
+    check: { ...PASSED, message: "The model test-model is available.", version: null },
+    ...changes,
+  };
+}
+
+export function makeCoaching(changes: Partial<Coaching> = {}): Coaching {
+  return {
+    origin: "ai",
+    model: "test-model",
+    created_at: "2026-01-01T02:00:00Z",
+    overview: "A good start.",
+    findings: [],
+    report_feedback: "",
+    concepts: [],
+    ...changes,
+  };
+}
+
 interface Reply {
   status: number;
   body: unknown;
 }
+
+/** The request waits until it is aborted. */
+export const NO_REPLY: Reply = { status: 0, body: null };
 
 const NOT_FOUND: Reply = {
   status: 404,
@@ -222,6 +257,9 @@ export const backend = {
   evaluation: makeEvaluation(),
   agents: [] as Agent[],
   endpoint: null as Endpoint["chosen"],
+  ai: null as AiProvider | null,
+  coaching: null as Coaching | null,
+  newCoaching: makeCoaching(),
   /** Replies that replace the normal one, by "METHOD /path" prefix. */
   overrides: {} as Record<string, Reply>,
   requests: [] as {
@@ -248,6 +286,9 @@ export function resetBackend() {
     evaluation: makeEvaluation(),
     agents: [],
     endpoint: null,
+    ai: null,
+    coaching: null,
+    newCoaching: makeCoaching(),
     overrides: {},
     requests: [],
   });
@@ -274,6 +315,35 @@ function handleInvestigation(method: string, command: string, body: unknown): Re
   return { status: 200, body: backend.investigation };
 }
 
+function handleAi(method: string, path: string, body: unknown): Reply {
+  if (method === "GET" && path === "/ai/provider") {
+    return { status: 200, body: { provider: backend.ai, secret_storage: "keyring" } };
+  }
+  if (method === "PUT" && path === "/ai/provider") {
+    const { api_key: key, base_url = null, ...input } = body as AiProviderInput;
+    backend.ai = makeAiProvider({
+      ...input,
+      base_url,
+      has_api_key: key !== undefined || (backend.ai?.has_api_key ?? false),
+      is_local: base_url !== null,
+      check: NOT_CHECKED,
+    });
+    return { status: 200, body: backend.ai };
+  }
+  if (!backend.ai) return NOT_FOUND;
+  if (method === "DELETE") {
+    backend.ai = null;
+    return { status: 204, body: null };
+  }
+  if (path.endsWith("/enabled")) {
+    backend.ai = { ...backend.ai, ...(body as { enabled: boolean }) };
+    return { status: 200, body: backend.ai };
+  }
+  if (path.endsWith("/models")) return { status: 200, body: { models: ["model-a", "model-b"] } };
+  backend.ai = { ...backend.ai, check: backend.testResult };
+  return { status: 200, body: backend.testResult };
+}
+
 function handle(method: string, path: string, query: URLSearchParams, body: unknown): Reply {
   const ok = (value: unknown): Reply => ({ status: 200, body: value });
   const override = Object.entries(backend.overrides).find(([key]) =>
@@ -295,10 +365,14 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
       integrations: {
         wazuh_manager: backend.checks.manager,
         wazuh_indexer: backend.checks.indexer,
-        ai_provider: { state: "not_configured" },
+        ai_provider:
+          backend.ai?.enabled === false
+            ? { ...EMPTY, state: "disabled" }
+            : (backend.ai?.check ?? NOT_CONFIGURED),
       },
     });
   }
+  if (path.startsWith("/ai/")) return handleAi(method, path, body);
   if (path === "/wazuh/connections") {
     const { manager = null, indexer = null } = backend.connections;
     return ok({ manager, indexer, secret_storage: "keyring" });
@@ -373,6 +447,7 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     const input = body as {
       scenario_id: string;
       approval_mode: ExerciseDetail["approval_mode"];
+      planned_by: ExerciseDetail["planned_by"];
     };
     const exercise = makeExercise({
       ...input,
@@ -389,6 +464,10 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     if (!command) return ok(exercise);
     if (command.startsWith("investigation")) return handleInvestigation(method, command, body);
     if (command === "evaluation") return ok(backend.evaluation);
+    if (command === "coaching") {
+      if (method === "POST") backend.coaching = backend.newCoaching;
+      return ok(backend.coaching);
+    }
     if (command.startsWith("alerts")) return ok(backend.exerciseAlerts);
     const changes: Record<string, Partial<ExerciseDetail>> = {
       start: { status: "running", started_at: "2026-01-01T00:00:00Z" },
@@ -429,6 +508,11 @@ export function renderApp(path = "/") {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
     backend.requests.push({ method, path: route, query: searchParams, body });
     const reply = handle(method, route, searchParams, body);
+    if (reply === NO_REPLY) {
+      return new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error));
+      });
+    }
     return reply.status === 204
       ? new Response(null, { status: 204 })
       : Response.json(reply.body, { status: reply.status });

@@ -77,6 +77,7 @@ class ScenarioDetail(ScenarioSummary):
     permitted_actions: list[PermittedAction]
     maximum_duration_seconds: int
     maximum_actions: int
+    supports_ai_planning: bool
     safety_notes: list[str]
     cleanup: str
     expected_evidence: list[EvidencePreview]
@@ -99,6 +100,7 @@ class ScenarioDetail(ScenarioSummary):
             ],
             maximum_duration_seconds=scenario.execution_limits.maximum_duration_seconds,
             maximum_actions=scenario.execution_limits.maximum_actions,
+            supports_ai_planning=scenario.ai_planning is not None,
             safety_notes=scenario.safety_notes,
             cleanup=scenario.cleanup_policy.description,
             expected_evidence=[

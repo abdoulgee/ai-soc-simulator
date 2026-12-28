@@ -26,3 +26,6 @@
   connections.
 - Deterministic scoring of submitted investigations: score, level, points by category, findings,
   penalties, evidence coverage, what really happened, and advice.
+- Optional AI provider: local models and other servers with the Chat Completions API, or Claude. It can
+  vary an exercise within the rules of a scenario and explain a submitted investigation. It cannot run
+  commands, add actions or change a score.

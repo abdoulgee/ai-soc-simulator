@@ -1,8 +1,12 @@
 import type {
   Agent,
+  AiProvider,
+  AiProviderInput,
+  AiSettings,
   AlertDetail,
   AlertPage,
   ApprovalMode,
+  Coaching,
   Connection,
   ConnectionCheck,
   ConnectionInput,
@@ -19,6 +23,7 @@ import type {
   Health,
   Investigation,
   InvestigationInput,
+  PlannedBy,
   ScenarioDetail,
   ScenarioList,
   SystemInfo,
@@ -28,6 +33,8 @@ const BASE_PATH = "/api/v1";
 const TIMEOUT_MS = 10_000;
 // The backend waits for Wazuh and reports its own, more precise, timeouts first.
 const WAZUH_TIMEOUT_MS = 90_000;
+// An AI model can need minutes, and the backend asks a second time after an unusable answer.
+const AI_TIMEOUT_MS = 500_000;
 // Stopping waits for the current action to end and for the cleanup.
 const STOP_TIMEOUT_MS = 30_000;
 
@@ -145,6 +152,17 @@ export const api = {
       { signal, timeoutMs: WAZUH_TIMEOUT_MS },
     ),
 
+  aiSettings: (signal?: AbortSignal) => request<AiSettings>("/ai/provider", { signal }),
+  saveAiProvider: (body: AiProviderInput) =>
+    request<AiProvider>("/ai/provider", { method: "PUT", body }),
+  enableAiProvider: (enabled: boolean) =>
+    request<AiProvider>("/ai/provider/enabled", { method: "PUT", body: { enabled } }),
+  deleteAiProvider: () => request<undefined>("/ai/provider", { method: "DELETE" }),
+  testAiProvider: () =>
+    request<ConnectionCheck>("/ai/provider/test", { method: "POST", timeoutMs: WAZUH_TIMEOUT_MS }),
+  aiModels: (signal?: AbortSignal) =>
+    request<{ models: string[] }>("/ai/provider/models", { signal, timeoutMs: WAZUH_TIMEOUT_MS }),
+
   scenarios: (signal?: AbortSignal) => request<ScenarioList>("/scenarios", { signal }),
   scenario: (id: string, signal?: AbortSignal) =>
     request<ScenarioDetail>(`/scenarios/${encodeURIComponent(id)}`, { signal }),
@@ -152,17 +170,23 @@ export const api = {
   exercises: (signal?: AbortSignal) => request<ExerciseSummary[]>("/exercises", { signal }),
   exercise: (id: string, signal?: AbortSignal) =>
     request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}`, { signal }),
-  createExercise: (scenarioId: string, approvalMode: ApprovalMode) =>
+  createExercise: (scenarioId: string, approvalMode: ApprovalMode, plannedBy: PlannedBy) =>
     request<ExerciseDetail>("/exercises", {
       method: "POST",
-      body: { scenario_id: scenarioId, approval_mode: approvalMode },
+      body: { scenario_id: scenarioId, approval_mode: approvalMode, planned_by: plannedBy },
     }),
-  startExercise: (id: string, confirmLocalActivity: boolean) =>
+  startExercise: (
+    id: string,
+    confirmLocalActivity: boolean,
+    plannedBy: PlannedBy,
+    signal?: AbortSignal,
+  ) =>
     request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}/start`, {
       method: "POST",
       body: { confirm_local_activity: confirmLocalActivity },
-      // The backend asks Wazuh first whether the agent is active.
-      timeoutMs: WAZUH_TIMEOUT_MS,
+      signal,
+      // The backend asks Wazuh first whether the agent is active, and then the AI model.
+      timeoutMs: WAZUH_TIMEOUT_MS + (plannedBy === "ai" ? AI_TIMEOUT_MS : 0),
     }),
   controlExercise: (id: string, command: ExerciseCommand) =>
     request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}/${command}`, {
@@ -191,6 +215,13 @@ export const api = {
     }),
   evaluation: (id: string, signal?: AbortSignal) =>
     request<Evaluation>(`/exercises/${encodeURIComponent(id)}/evaluation`, { signal }),
+  coaching: (id: string, signal?: AbortSignal) =>
+    request<Coaching | null>(`/exercises/${encodeURIComponent(id)}/coaching`, { signal }),
+  createCoaching: (id: string) =>
+    request<Coaching>(`/exercises/${encodeURIComponent(id)}/coaching`, {
+      method: "POST",
+      timeoutMs: AI_TIMEOUT_MS,
+    }),
   decideAction: (id: string, actionId: number, decision: "approve" | "reject") =>
     request<ExerciseDetail>(
       `/exercises/${encodeURIComponent(id)}/actions/${actionId}/${decision}`,
