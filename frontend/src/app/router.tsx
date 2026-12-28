@@ -7,6 +7,7 @@ import { AlertsPage } from "@/features/alerts/AlertsPage";
 import { ExercisePage } from "@/features/exercises/ExercisePage";
 import { ExercisesPage } from "@/features/exercises/ExercisesPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
+import { InvestigationsPage } from "@/features/investigations/InvestigationsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { ScenarioDetailPage } from "@/features/scenarios/ScenarioDetailPage";
 import { ScenariosPage } from "@/features/scenarios/ScenariosPage";
@@ -46,6 +47,7 @@ export const routes: RouteObject[] = [
         element: <ExercisePage />,
         errorElement: CRASHED,
       },
+      { path: "/investigations", element: <InvestigationsPage />, errorElement: CRASHED },
       { path: "/settings", element: <SettingsPage />, errorElement: CRASHED },
       ...NAV_ITEMS.flatMap(({ path, label, planned }) =>
         planned ? [{ path, element: <NotBuiltYet title={label} {...planned} /> }] : [],

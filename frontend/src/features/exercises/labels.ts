@@ -1,5 +1,11 @@
 import type { StatusView } from "@/features/system/queries";
-import type { ActionStatus, Confidence, ExerciseStatus, MatchReason } from "@/types/api";
+import type {
+  ActionStatus,
+  Confidence,
+  ExerciseStatus,
+  InvestigationStatus,
+  MatchReason,
+} from "@/types/api";
 
 /** "Completed" is about the simulation only. It says nothing about the investigation. */
 export const EXERCISE_VIEWS: Record<ExerciseStatus, StatusView> = {
@@ -21,6 +27,12 @@ export const ACTION_VIEWS: Record<ActionStatus, StatusView> = {
   rejected: { tone: "warning", label: "Rejected" },
   failed: { tone: "critical", label: "Failed" },
   cancelled: { tone: "neutral", label: "Cancelled" },
+};
+
+export const INVESTIGATION_VIEWS: Record<InvestigationStatus, StatusView> = {
+  none: { tone: "neutral", label: "Not begun" },
+  draft: { tone: "warning", label: "In progress" },
+  submitted: { tone: "success", label: "Submitted" },
 };
 
 export const isActive = (status: ExerciseStatus) =>

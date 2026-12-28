@@ -9,6 +9,7 @@ from app.engine.correlation import Confidence, Reason
 from app.engine.lifecycle import ActionStatus, ExerciseStatus
 from app.engine.scenario_schema import Scenario, Severity, TelemetryMode
 from app.schemas.alerts import AlertDetail
+from app.schemas.investigations import InvestigationStatus, investigation_status
 
 
 class ExerciseInput(BaseModel):
@@ -31,10 +32,15 @@ class ExerciseSummary(BaseModel):
     started_at: datetime | None
     ended_at: datetime | None
     end_message: str | None
+    investigation_status: InvestigationStatus
 
     @classmethod
     def from_exercise(cls, exercise: Exercise) -> Self:
-        return cls(**{name: getattr(exercise, name) for name in ExerciseSummary.model_fields})
+        names = ExerciseSummary.model_fields.keys() - {"investigation_status"}
+        return cls(
+            **{name: getattr(exercise, name) for name in names},
+            investigation_status=investigation_status(exercise),
+        )
 
 
 class ActionOutput(BaseModel):
@@ -63,6 +69,7 @@ class SyntheticRecord(BaseModel):
 
 
 class RelatedAlert(BaseModel):
+    id: int
     alert: AlertDetail  # from the stored, unchanged copy
     confidence: Confidence
     reasons: list[Reason]

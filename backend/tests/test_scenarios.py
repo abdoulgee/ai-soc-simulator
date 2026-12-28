@@ -20,7 +20,9 @@ from app.engine.scenario_validator import (
 
 URL = "/api/v1/scenarios"
 NATIVE, SYNTHETIC = "ssh-login-attempts", "stolen-account"
-IDS = {NATIVE, SYNTHETIC, "unexpected-file-changes"}
+IDS = {
+    NATIVE, SYNTHETIC, "unexpected-file-changes", "unfamiliar-web-file", "quiet-connections",
+}  # fmt: skip
 
 CATALOGUE = create_catalogue(Settings(data_dir=Path("/nonexistent")))
 REGISTRY = ScenarioRegistry(CATALOGUE)
@@ -182,7 +184,7 @@ def test_list_is_ordered_by_difficulty(client: TestClient) -> None:
     body = client.get(URL).json()
     assert {item["id"] for item in body["items"]} == IDS
     assert [item["difficulty"] for item in body["items"]] == [
-        "beginner", "beginner", "intermediate",
+        "beginner", "beginner", "intermediate", "intermediate", "intermediate",
     ]  # fmt: skip
     assert body["rejected"] == []
     needs_wazuh = {item["id"]: item["requires_wazuh"] for item in body["items"]}

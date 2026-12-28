@@ -3,7 +3,7 @@
 `TECHNICAL_ARCHITECTURE.md` describes the target design. This file records what exists and the
 decisions made along the way.
 
-## Built so far (Phases 1 to 5)
+## Built so far (Phases 1 to 6)
 
 ```
 backend/
@@ -25,13 +25,13 @@ backend/
 frontend/src/
   app/                 router, providers
   components/          layout, navigation, common
-  features/            overview, alerts, integrations, scenarios, exercises, settings, system status
+  features/            overview, alerts, integrations, scenarios, exercises, investigations, settings, system status
   hooks/ services/ types/ utils/ styles/
 scripts/               setup, start, dev, check
 ```
 
 Tables: `settings` (non-secret values only), `audit_logs`, `wazuh_connections`, `exercises`,
-`simulation_actions` and `exercise_alerts`. Each later phase adds its own tables.
+`simulation_actions`, `exercise_alerts` and `investigations`. Each later phase adds its own tables.
 
 ## How an exercise runs
 
@@ -74,6 +74,15 @@ the next Wazuh exercise starts. Being in that window is never enough. An alert m
 - One search reads up to 2,000 alerts. The page says so when there were more.
 - Alert times come from the Wazuh server. Its clock and this computer's clock must agree.
 
+## How an investigation is saved
+
+Evidence, notes, answers and affected systems form one draft. The browser saves it about a second
+after the last change and when the page is left. Every save names the revision it is based on. The
+backend refuses an outdated revision, so two windows cannot overwrite each other.
+
+Submitting is final and needs a simulation that finished normally. Only alerts and records of the
+same exercise can be marked as evidence. The API still does not reveal the ground truth.
+
 ## Decisions
 
 - **One process.** The backend serves the built frontend. Node.js is needed to build, not to run.
@@ -109,6 +118,10 @@ the next Wazuh exercise starts. Being in that window is never enough. An alert m
 - **Pausing stops the clock** for the time limit.
 - **The user chooses the local agent.** A matching host name is only suggested, because names are not
   unique. The choice is dropped when the Manager's address changes.
+- **One `investigations` table.** The original design had separate tables for notes and evidence. The
+  draft is always saved as a whole, so one row keeps it consistent.
+- **Stopped exercises cannot be submitted.** Their evidence may be incomplete, and a score would be
+  unfair. The draft stays readable and editable.
 - **Polling instead of WebSockets.** One local user and one request a second need no second channel.
 - **TypeScript 6.0.** `typescript-eslint` does not support TypeScript 7 yet.
 

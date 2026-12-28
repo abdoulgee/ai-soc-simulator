@@ -20,3 +20,7 @@
 - Exercise pages with optional approval of every action, and separately labelled synthetic records.
 - Alert correlation: choose the Wazuh agent of this computer, and see the alerts related to an
   exercise with a confidence level, the reasons, and an unchanged copy of each alert.
+- Investigation workspace: evidence with comments, notes, answers, automatic saving and a final
+  submission.
+- Two more scenarios that work without Wazuh: files changed on a web server, and unusual network
+  connections.

@@ -16,6 +16,8 @@ import type {
   ExerciseDetail,
   ExerciseSummary,
   Health,
+  Investigation,
+  InvestigationInput,
   ScenarioDetail,
   ScenarioList,
   SystemInfo,
@@ -173,6 +175,18 @@ export const api = {
       method: "POST",
       signal,
       timeoutMs: WAZUH_TIMEOUT_MS,
+    }),
+  investigation: (id: string, signal?: AbortSignal) =>
+    request<Investigation>(`/exercises/${encodeURIComponent(id)}/investigation`, { signal }),
+  saveInvestigation: (id: string, body: InvestigationInput) =>
+    request<Investigation>(`/exercises/${encodeURIComponent(id)}/investigation`, {
+      method: "PUT",
+      body,
+    }),
+  submitInvestigation: (id: string, revision: number) =>
+    request<Investigation>(`/exercises/${encodeURIComponent(id)}/investigation/submit`, {
+      method: "POST",
+      body: { revision },
     }),
   decideAction: (id: string, actionId: number, decision: "approve" | "reject") =>
     request<ExerciseDetail>(

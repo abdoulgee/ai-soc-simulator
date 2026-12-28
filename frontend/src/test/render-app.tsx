@@ -15,6 +15,8 @@ import type {
   ExerciseAlerts,
   ExerciseDetail,
   Health,
+  Investigation,
+  InvestigationInput,
   ScenarioDetail,
   ScenarioList,
   Severity,
@@ -114,6 +116,7 @@ export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDet
     started_at: "2026-01-01T00:00:00Z",
     ended_at: null,
     end_message: null,
+    investigation_status: "none",
     description: "A description.",
     telemetry_mode: "native",
     approval_mode: "automatic",
@@ -134,6 +137,33 @@ export function makeExerciseAlerts(changes: Partial<ExerciseAlerts> = {}): Exerc
     checked_at: "2026-01-01T00:00:30Z",
     is_complete: true,
     items: [],
+    ...changes,
+  };
+}
+
+export function makeInvestigation(changes: Partial<Investigation> = {}): Investigation {
+  return {
+    status: "none",
+    revision: 0,
+    answers: {},
+    evidence: [],
+    notes: [],
+    affected_systems: "",
+    updated_at: null,
+    submitted_at: null,
+    tasks: [
+      {
+        id: "cause",
+        type: "single_choice",
+        prompt: "What was the cause?",
+        options: [
+          { id: "attack", label: "An attack" },
+          { id: "mistake", label: "A mistake" },
+        ],
+      },
+      { id: "report", type: "text", prompt: "Describe it.", options: [] },
+    ],
+    can_submit: false,
     ...changes,
   };
 }
@@ -167,6 +197,7 @@ export const backend = {
   rejectedScenarios: [] as ScenarioList["rejected"],
   exercises: [] as ExerciseDetail[],
   exerciseAlerts: makeExerciseAlerts(),
+  investigation: makeInvestigation(),
   agents: [] as Agent[],
   endpoint: null as Endpoint["chosen"],
   /** Replies that replace the normal one, by "METHOD /path" prefix. */
@@ -191,6 +222,7 @@ export function resetBackend() {
     rejectedScenarios: [],
     exercises: [],
     exerciseAlerts: makeExerciseAlerts(),
+    investigation: makeInvestigation(),
     agents: [],
     endpoint: null,
     overrides: {},
@@ -200,6 +232,24 @@ export function resetBackend() {
 
 export const lastRequest = (method: string, path: string) =>
   backend.requests.findLast((request) => request.method === method && request.path === path);
+
+function handleInvestigation(method: string, command: string, body: unknown): Reply {
+  const current = backend.investigation;
+  if (method === "PUT") {
+    const input = body as InvestigationInput;
+    if (input.revision !== current.revision) {
+      const error = { code: "revision_conflict", message: "Changed elsewhere.", request_id: null };
+      return { status: 409, body: { error: { ...error, details: [] } } };
+    }
+    const notes = input.notes.map((note) => ({ ...note, created_at: "2026-01-01T00:00:00Z" }));
+    const revision = current.revision + 1;
+    backend.investigation = { ...current, ...input, notes, revision, status: "draft" };
+  } else if (command.endsWith("/submit")) {
+    const submitted_at = "2026-01-01T01:00:00Z";
+    backend.investigation = { ...current, status: "submitted", submitted_at };
+  }
+  return { status: 200, body: backend.investigation };
+}
 
 function handle(method: string, path: string, query: URLSearchParams, body: unknown): Reply {
   const ok = (value: unknown): Reply => ({ status: 200, body: value });
@@ -314,6 +364,7 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     const exercise = backend.exercises.find((item) => item.id === exerciseId);
     if (!exercise) return NOT_FOUND;
     if (!command) return ok(exercise);
+    if (command.startsWith("investigation")) return handleInvestigation(method, command, body);
     if (command.startsWith("alerts")) return ok(backend.exerciseAlerts);
     const changes: Record<string, Partial<ExerciseDetail>> = {
       start: { status: "running", started_at: "2026-01-01T00:00:00Z" },

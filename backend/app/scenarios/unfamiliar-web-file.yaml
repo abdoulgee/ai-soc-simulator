@@ -1,0 +1,252 @@
+# All records are invented. Addresses come from ranges reserved for documentation (RFC 5737).
+id: unfamiliar-web-file
+version: 1
+name: Files changed on a web server
+summary: Records from a fictional web server show many file changes. Find out which ones matter.
+description: >-
+  You receive a set of training records from "app-01", a fictional web server. Files changed for
+  several reasons within half an hour. Decide which changes were ordinary, explain the others, and
+  recommend a response.
+category: file_integrity
+difficulty: intermediate
+estimated_minutes: 30
+objectives:
+  - Tell the file changes of a software update from changes that need attention.
+  - Connect web requests, new files and scheduled jobs into one timeline.
+  - Recommend a response that removes the cause as well as the symptom.
+telemetry_mode: synthetic
+risk_level: none
+safety_notes:
+  - Nothing runs on your computer. You only read invented records.
+  - The records are labelled as synthetic and are never sent to Wazuh.
+execution_limits:
+  maximum_duration_seconds: 3600
+  maximum_actions: 0
+cleanup_policy:
+  mode: none
+  description: Nothing needs to be cleaned up.
+expected_evidence:
+  - source: synthetic
+    id: arrival
+    description: Records about how a file reached the server.
+    event_ids: [syn-04, syn-05]
+  - source: synthetic
+    id: use
+    description: Records that show what a file was used for.
+    event_ids: [syn-06]
+  - source: synthetic
+    id: persistence
+    description: Records about a change that keeps working later.
+    event_ids: [syn-08, syn-09]
+  - source: synthetic
+    id: disguise
+    description: Records about an attempt to look harmless.
+    event_ids: [syn-10]
+synthetic_events:
+  - id: syn-01
+    offset_seconds: 0
+    severity: low
+    title: Package updated
+    host: app-01
+    log: "dnf[1802]: Upgraded: httpd-2.4.62-1.x86_64"
+  - id: syn-02
+    offset_seconds: 4
+    severity: medium
+    title: File changed
+    host: app-01
+    log: "integrity: modified /usr/sbin/httpd size=589640 owner=root"
+  - id: syn-03
+    offset_seconds: 5
+    severity: medium
+    title: File changed
+    host: app-01
+    log: "integrity: modified /usr/lib/systemd/system/httpd.service size=1204 owner=root"
+  - id: syn-04
+    offset_seconds: 900
+    severity: low
+    title: Web request
+    host: app-01
+    log: "httpd: 203.0.113.77 \"POST /upload.php HTTP/1.1\" 200 312"
+  - id: syn-05
+    offset_seconds: 901
+    severity: medium
+    title: File added
+    host: app-01
+    log: "integrity: added /var/www/html/uploads/img_2291.php size=1184 owner=apache"
+  - id: syn-06
+    offset_seconds: 960
+    severity: medium
+    title: Web request
+    host: app-01
+    log: "httpd: 203.0.113.77 \"GET /uploads/img_2291.php?c=id HTTP/1.1\" 200 54"
+  - id: syn-07
+    offset_seconds: 975
+    severity: low
+    title: Web request
+    host: app-01
+    log: "httpd: 198.51.100.20 \"GET /index.html HTTP/1.1\" 200 8841"
+  - id: syn-08
+    offset_seconds: 1010
+    severity: medium
+    title: Scheduled jobs replaced
+    host: app-01
+    log: "crontab[3120]: (apache) REPLACE (apache)"
+  - id: syn-09
+    offset_seconds: 1012
+    severity: medium
+    title: File added
+    host: app-01
+    log: "integrity: added /var/spool/cron/apache size=71 owner=apache"
+  - id: syn-10
+    offset_seconds: 1075
+    severity: low
+    title: File time changed
+    host: app-01
+    log: "integrity: /var/www/html/uploads/img_2291.php modification time set to 2021-03-04 08:12:00, content unchanged"
+  - id: syn-11
+    offset_seconds: 1500
+    severity: low
+    title: Log file rotated
+    host: app-01
+    log: "logrotate[3302]: renamed /var/log/httpd/error_log to /var/log/httpd/error_log-1"
+analyst_tasks:
+  - id: file
+    type: single_choice
+    prompt: Which file is the centre of the incident?
+    options:
+      - { id: httpd-binary, label: /usr/sbin/httpd }
+      - { id: httpd-service, label: /usr/lib/systemd/system/httpd.service }
+      - { id: uploaded-php, label: /var/www/html/uploads/img_2291.php }
+      - { id: error-log, label: /var/log/httpd/error_log }
+  - id: entry
+    type: single_choice
+    prompt: How did it reach the server?
+    options:
+      - { id: update, label: With the software update }
+      - { id: upload-form, label: Through the upload function of the website }
+      - { id: ssh, label: Through an SSH login }
+      - { id: log-rotation, label: Through log rotation }
+  - id: impact
+    type: single_choice
+    prompt: What can the attacker do, according to the records?
+    options:
+      - { id: read-only, label: Read public web pages only }
+      - { id: web-account, label: Run commands as the web server account apache }
+      - { id: root, label: Run commands as root }
+  - id: techniques
+    type: multiple_choice
+    prompt: Which MITRE ATT&CK techniques do the records show?
+    options:
+      - { id: t1505-003, label: "T1505.003 Server Software Component: Web Shell" }
+      - { id: t1053-003, label: "T1053.003 Scheduled Task/Job: Cron" }
+      - { id: t1070-006, label: "T1070.006 Indicator Removal: Timestomp" }
+      - { id: t1110, label: T1110 Brute Force }
+      - { id: t1486, label: T1486 Data Encrypted for Impact }
+  - id: response
+    type: multiple_choice
+    prompt: Which responses are appropriate?
+    options:
+      - { id: isolate, label: Isolate app-01 and keep copies of the files and logs }
+      - { id: remove-both, label: Remove the uploaded file and the new scheduled job }
+      - { id: fix-upload, label: Stop the upload function from accepting programs }
+      - { id: undo-update, label: Undo the software update }
+      - { id: delete-now, label: Delete the uploaded file at once without a copy }
+  - id: report
+    type: text
+    prompt: Describe the incident in the order it happened. Say which changes were ordinary.
+evaluation_rubric:
+  summary: >-
+    Someone at 203.0.113.77 used the upload function of the website to store the program
+    img_2291.php, ran commands through it as the account apache, added a scheduled job to keep
+    access, and changed the file's date so that it looks old. The software update, the visit from
+    198.51.100.20 and the log rotation were ordinary.
+  criteria:
+    - id: identify-file
+      type: answer
+      category: threat_identification
+      importance: critical
+      points: 15
+      task_id: file
+      correct: [uploaded-php]
+      explanation: A program in a folder for uploaded images, owned by the web server account, does not belong there.
+    - id: identify-entry
+      type: answer
+      category: completeness
+      importance: required
+      points: 10
+      task_id: entry
+      correct: [upload-form]
+      explanation: The file appeared one second after a request to upload.php.
+    - id: collect-arrival
+      type: evidence
+      category: evidence_collection
+      importance: required
+      points: 10
+      evidence_id: arrival
+      minimum: 2
+      explanation: The request and the new file together show how the program arrived.
+    - id: collect-use
+      type: evidence
+      category: evidence_collection
+      importance: required
+      points: 10
+      evidence_id: use
+      minimum: 1
+      explanation: The request with c=id passes a command to the program, and it came from the same address.
+    - id: collect-persistence
+      type: evidence
+      category: event_correlation
+      importance: required
+      points: 10
+      evidence_id: persistence
+      minimum: 1
+      explanation: The scheduled jobs of apache changed within a minute of the first command.
+    - id: collect-disguise
+      type: evidence
+      category: event_correlation
+      importance: optional
+      points: 5
+      evidence_id: disguise
+      minimum: 1
+      explanation: A file that was just added cannot be from 2021. Its date was changed to hide it.
+    - id: assess-impact
+      type: answer
+      category: impact_assessment
+      importance: critical
+      points: 15
+      task_id: impact
+      correct: [web-account]
+      explanation: The file and the scheduled job belong to apache. No record shows a higher level of access.
+    - id: name-techniques
+      type: answer
+      category: attack_technique
+      importance: required
+      points: 10
+      task_id: techniques
+      correct: [t1505-003, t1053-003, t1070-006]
+      explanation: The records show a program that runs commands through the web, a cron job and a changed file date.
+    - id: choose-response
+      type: answer
+      category: response
+      importance: critical
+      points: 10
+      task_id: response
+      correct: [isolate, remove-both, fix-upload]
+      explanation: Without closing the upload function and removing the scheduled job, the attacker can return.
+    - id: write-report
+      type: text
+      category: report_quality
+      importance: optional
+      points: 5
+      task_id: report
+      minimum_words: 40
+      explanation: A complete account covers arrival, use, persistence and disguise. Only its length is checked.
+  penalties:
+    - task_id: response
+      option_id: delete-now
+      points: 10
+      reason: Deleting the file without a copy destroys the most important evidence.
+    - task_id: response
+      option_id: undo-update
+      points: 5
+      reason: The update was ordinary. Undoing it can bring back known weaknesses.

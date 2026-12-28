@@ -24,12 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/soc", label: "SOC Dashboard", icon: ShieldAlert },
   { path: "/scenarios", label: "Scenarios", icon: ListTree },
   { path: "/exercises", label: "Exercises", icon: Play },
-  {
-    path: "/investigations",
-    label: "Investigations",
-    icon: Search,
-    planned: { phase: 6, purpose: "Collect evidence, record findings, and submit a conclusion." },
-  },
+  { path: "/investigations", label: "Investigations", icon: Search },
   {
     path: "/reports",
     label: "Reports",
