@@ -15,6 +15,7 @@ from app.api.router import API_PREFIX, api_router
 from app.core.config import Settings
 from app.core.exceptions import register_exception_handlers
 from app.core.frontend import FrontendFiles
+from app.core.instance import single_instance
 from app.core.logging import configure_logging
 from app.core.secrets import create_secret_store
 from app.core.security import (
@@ -22,7 +23,7 @@ from app.core.security import (
     RequestContextMiddleware,
     RequestSizeLimitMiddleware,
 )
-from app.database.database import Database
+from app.database.database import Database, make_private
 from app.database.migrations import upgrade_to_head
 from app.database.models import utc_now
 from app.database.repositories.audit import AuditRepository
@@ -36,6 +37,7 @@ from app.services.correlation import CorrelationService
 from app.services.evaluations import EvaluationService
 from app.services.exercises import ExerciseService
 from app.services.investigations import InvestigationService
+from app.services.reports import ReportService
 from app.services.system import SystemService
 from app.services.wazuh import WazuhService
 
@@ -58,6 +60,13 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.ensure_data_dir()
+        with single_instance(settings.data_dir):
+            async with services(app):
+                yield
+
+    @asynccontextmanager
+    async def services(app: FastAPI) -> AsyncIterator[None]:
+        await run_in_threadpool(make_private, settings.database_path)
         await run_in_threadpool(upgrade_to_head, settings.database_path)
         database = Database(settings.database_path)
         secrets = create_secret_store(settings)
@@ -75,6 +84,7 @@ def create_app(
         )
         app.state.correlation_service = CorrelationService(store, actions, wazuh_service)
         app.state.investigation_service = InvestigationService(database)
+        app.state.report_service = ReportService(database, evaluations, actions)
         app.state.wazuh_service = wazuh_service
         app.state.system_service = SystemService(
             settings, database, wazuh_service, ai_service, utc_now()

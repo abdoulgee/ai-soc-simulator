@@ -5,7 +5,15 @@ import { NAV_ITEMS } from "@/components/navigation/nav-items";
 import { type StatusView, useSystemStatus } from "@/features/system/queries";
 import { useCompactSidebar } from "@/hooks/useCompactSidebar";
 
-function StatusRow({ name, status, compact }: { name: string; status: StatusView; compact: boolean }) {
+function StatusRow({
+  name,
+  status,
+  compact,
+}: {
+  name: string;
+  status: StatusView;
+  compact: boolean;
+}) {
   if (compact) {
     return (
       <div className="flex justify-center" title={`${name}: ${status.label}`}>
@@ -31,7 +39,7 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`flex shrink-0 flex-col border-r border-line bg-sidebar ${isCompact ? "w-14" : "w-64"}`}
+      className={`flex shrink-0 flex-col border-r print:hidden border-line bg-sidebar ${isCompact ? "w-14" : "w-64"}`}
     >
       <div
         className={`flex h-14 items-center gap-2.5 border-b border-line ${isCompact ? "justify-center" : "px-4"}`}

@@ -69,12 +69,10 @@ class ExerciseStore:
             _ = exercise.actions, exercise.investigation, exercise.evaluation
             return exercise
 
-    def recent(self, limit: int) -> Sequence[Exercise]:
+    def summaries(self) -> Sequence[Exercise]:
+        """Every exercise, newest first, without its scenario and actions."""
         with self._database.session() as session:
-            exercises = ExerciseRepository(session).recent(limit)
-            for exercise in exercises:
-                _ = exercise.actions, exercise.investigation, exercise.evaluation
-            return exercises
+            return ExerciseRepository(session).summaries()
 
     def interrupted(self) -> list[str]:
         """Exercises that were active when the application ended without stopping them."""

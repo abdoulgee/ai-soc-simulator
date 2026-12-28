@@ -43,3 +43,39 @@
     transition: none !important;
   }
 }
+
+/* Printing a report, or saving it as a PDF: dark text on white paper, without the controls. */
+@media print {
+  :root {
+    --color-canvas: #ffffff;
+    --color-card: #ffffff;
+    --color-elevated: #e2e8f0;
+    --color-accent: #1d4ed8;
+    --color-success: #15803d;
+    --color-warning: #b45309;
+    --color-critical: #b91c1c;
+    --color-ink: #0f172a;
+    --color-muted: #475569;
+    --color-line: #cbd5e1;
+  }
+  html {
+    color-scheme: light;
+  }
+  /* The page scrolls inside this layout, and only the visible part would be printed. */
+  #root > div,
+  main {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  li,
+  tr,
+  dl > div {
+    break-inside: avoid;
+  }
+  details::details-content {
+    content-visibility: visible;
+    display: block;
+    height: auto;
+  }
+}

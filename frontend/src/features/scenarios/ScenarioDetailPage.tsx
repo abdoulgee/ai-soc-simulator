@@ -5,6 +5,8 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
+import { ExerciseTable } from "@/features/exercises/ExerciseTable";
+import { useExercises } from "@/features/exercises/queries";
 import { StartExercise } from "@/features/exercises/StartExercise";
 import {
   CATEGORIES,
@@ -53,6 +55,17 @@ function Requirements({ scenario }: { scenario: ScenarioDetail }) {
   );
 }
 
+/** Nothing is shown before the first exercise. Errors are reported on the Exercises page. */
+function History({ scenarioId }: { scenarioId: string }) {
+  const own = useExercises().data?.filter((exercise) => exercise.scenario_id === scenarioId);
+  if (!own?.length) return null;
+  return (
+    <Panel title="Your exercises with this scenario">
+      <ExerciseTable exercises={own} />
+    </Panel>
+  );
+}
+
 function Details({ scenario }: { scenario: ScenarioDetail }) {
   const mode = TELEMETRY_MODES[scenario.telemetry_mode];
   const runsActions = scenario.maximum_actions > 0;
@@ -82,6 +95,7 @@ function Details({ scenario }: { scenario: ScenarioDetail }) {
             ))}
           </ol>
         </Panel>
+        <History scenarioId={scenario.id} />
       </div>
 
       <div className="space-y-6">

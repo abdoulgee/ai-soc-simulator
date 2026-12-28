@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import tempfile
+import threading
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -75,21 +76,26 @@ class FileSecretStore:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._lock = threading.Lock()  # makes "read, change, write" one step
 
     def get(self, name: str) -> str | None:
         return self._read().get(name)
 
     def set(self, name: str, value: str) -> None:
-        self._write(self._read() | {name: value})
+        with self._lock:
+            self._write(self._read() | {name: value})
 
     def delete(self, name: str) -> None:
-        secrets = self._read()
-        if secrets.pop(name, None) is not None:
-            self._write(secrets)
+        with self._lock:
+            secrets = self._read()
+            if secrets.pop(name, None) is not None:
+                self._write(secrets)
 
     def _read(self) -> dict[str, str]:
         try:
             data = json.loads(self._path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("not an object")
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as error:

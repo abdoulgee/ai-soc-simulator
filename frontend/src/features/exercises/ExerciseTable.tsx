@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { Link } from "react-router";
+import { Button } from "@/components/common/Button";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
 import { EXERCISE_VIEWS, INVESTIGATION_VIEWS } from "@/features/exercises/labels";
 import type { ExerciseSummary } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
+const PAGE = 50;
 const CELL = "px-4 py-2.5";
 
 export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
+  const [limit, setLimit] = useState(PAGE);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left">
@@ -23,7 +27,7 @@ export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {exercises.map((exercise) => (
+          {exercises.slice(0, limit).map((exercise) => (
             <tr key={exercise.id}>
               <th scope="row" className={`${CELL} font-medium`}>
                 <Link to={`/exercises/${exercise.id}`} className="underline underline-offset-2">
@@ -52,6 +56,14 @@ export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
           ))}
         </tbody>
       </table>
+      {exercises.length > limit && (
+        <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
+          <Button onClick={() => setLimit(limit + PAGE)}>Show more</Button>
+          <p className="text-muted">
+            {limit} of {exercises.length} shown
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -15,8 +15,6 @@ export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  /** Set until the section is implemented. */
-  planned?: { phase: number; purpose: string };
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -25,12 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/scenarios", label: "Scenarios", icon: ListTree },
   { path: "/exercises", label: "Exercises", icon: Play },
   { path: "/investigations", label: "Investigations", icon: Search },
-  {
-    path: "/reports",
-    label: "Reports",
-    icon: FileText,
-    planned: { phase: 9, purpose: "Review scores and findings from completed exercises." },
-  },
+  { path: "/reports", label: "Reports", icon: FileText },
   { path: "/integrations", label: "Integrations", icon: Cable },
   { path: "/ai-providers", label: "AI Providers", icon: BrainCircuit },
   { path: "/settings", label: "Settings", icon: Settings },

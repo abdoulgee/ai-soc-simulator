@@ -16,7 +16,7 @@ from app.core.exceptions import AppError
 from app.engine.action_catalog import ActionCatalogue, ActionFailed
 from app.engine.executor import SimulationExecutor
 from app.engine.exercise_store import ApprovalMode, ExerciseStore
-from app.engine.lifecycle import ActionStatus, ExerciseStatus
+from app.engine.lifecycle import ACTIVE_STATUSES, ActionStatus, ExerciseStatus
 from app.engine.safety_controller import Approved, ExecutionContext, Rejected, SafetyController
 from app.engine.scenario_schema import Scenario
 
@@ -125,6 +125,10 @@ class ExerciseOrchestrator:
             async with self._lock:  # a start may be in progress
                 run = self._active
                 if run is None or run.exercise_id != exercise_id:
+                    exercise = await run_in_threadpool(self._store.get, exercise_id)
+                    if exercise.status in ACTIVE_STATUSES:
+                        await self._close_unsaved(exercise_id)
+                        return
                     # Discards an exercise that never started; otherwise reports the wrong state.
                     await run_in_threadpool(
                         lambda: self._store.change_status(
@@ -156,7 +160,20 @@ class ExerciseOrchestrator:
         for exercise_id in await run_in_threadpool(self._store.interrupted):
             problem = await self._cleanup(exercise_id)
             message = "The application ended while the exercise was active."
-            await run_in_threadpool(self._close_interrupted, exercise_id, message, problem)
+            await run_in_threadpool(
+                self._close_interrupted, exercise_id, "application_ended", message, problem
+            )
+
+    async def _close_unsaved(self, exercise_id: str) -> None:
+        """Close an exercise that is over, but whose end the database could not store."""
+        if self._active is not None:
+            # Its cleanup could remove files of the exercise that is running now.
+            raise AppError("exercise_active", "Another exercise is still active.", 409)
+        problem = await self._cleanup(exercise_id)
+        message = "The exercise had ended, but its result could not be saved."
+        await run_in_threadpool(
+            self._close_interrupted, exercise_id, "stopped_by_user", message, problem
+        )
 
     async def shutdown(self) -> None:
         if self._active is not None:
@@ -181,14 +198,12 @@ class ExerciseOrchestrator:
 
         problem = await self._cleanup(run.exercise_id)
         async with self._lock:
-            if run.stop.is_set():
-                if not run.stop_recorded:
-                    run.stop_recorded = True
-                    await run_in_threadpool(self._store.change_status, run.exercise_id, "stopping")
-                status, code, message = "cancelled", run.stop_code, run.stop_message
-            if problem:
-                status, code, message = "failed", "cleanup_failed", problem
             try:
+                if run.stop.is_set():
+                    await self._record_stop(run)
+                    status, code, message = "cancelled", run.stop_code, run.stop_message
+                if problem:
+                    status, code, message = "failed", "cleanup_failed", problem
                 if run.paused and status == "completed":
                     # The pause arrived just after the last step.
                     await run_in_threadpool(self._store.change_status, run.exercise_id, "running")
@@ -198,6 +213,7 @@ class ExerciseOrchestrator:
                     )
                 )
             except Exception:
+                # The user can close the exercise with Stop. The next start would do it as well.
                 logger.exception("The final state of the exercise could not be saved")
             finally:
                 self._active = None
@@ -327,11 +343,19 @@ class ExerciseOrchestrator:
         run.stop.set()
         run.changed.set()
         async with self._lock:
-            if self._active is run and not run.stop_recorded:
-                run.stop_recorded = True
-                await run_in_threadpool(self._store.change_status, run.exercise_id, "stopping")
+            if self._active is run:
+                try:
+                    await self._record_stop(run)
+                except Exception:
+                    # The run tries again. What matters now is that it ends and is cleaned up.
+                    logger.exception("The stop could not be saved")
         if run.task is not None:
             await asyncio.wait({run.task}, timeout=STOP_TIMEOUT_SECONDS)
+
+    async def _record_stop(self, run: _Run) -> None:
+        if not run.stop_recorded:
+            await run_in_threadpool(self._store.change_status, run.exercise_id, "stopping")
+            run.stop_recorded = True
 
     async def _cleanup(self, exercise_id: str) -> str | None:
         """Undo completed actions. Returns a message when something is left behind."""
@@ -349,6 +373,9 @@ class ExerciseOrchestrator:
                         definition.cleanup(parameters)
                     except ActionFailed as error:
                         problems.append(str(error))
+                    except Exception:
+                        logger.exception("Cleanup of %s failed", definition.id)
+                        problems.append("See the backend log.")
         except Exception:
             logger.exception("Cleanup failed")
             problems = ["See the backend log."]
@@ -365,13 +392,15 @@ class ExerciseOrchestrator:
             )
         return run
 
-    def _close_interrupted(self, exercise_id: str, message: str, problem: str | None) -> None:
+    def _close_interrupted(
+        self, exercise_id: str, code: str, message: str, problem: str | None
+    ) -> None:
         exercise = self._store.get(exercise_id)
         if exercise.status != "stopping":
-            self._store.change_status(exercise_id, "stopping", code="application_ended")
+            self._store.change_status(exercise_id, "stopping", code=code)
         self._store.change_status(
             exercise_id,
             "failed" if problem else "cancelled",
-            code="cleanup_failed" if problem else "application_ended",
+            code="cleanup_failed" if problem else code,
             message=f"{message} {problem}" if problem else message,
         )

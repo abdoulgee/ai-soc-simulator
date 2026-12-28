@@ -11,8 +11,6 @@ from app.schemas.exercises import ExerciseDetail, ExerciseInput, ExerciseSummary
 from app.services.ai import AiService
 from app.services.wazuh import WazuhService
 
-LIST_LIMIT = 100
-
 
 class ExerciseService:
     def __init__(
@@ -30,7 +28,7 @@ class ExerciseService:
         self._ai = ai
 
     async def list(self) -> list[ExerciseSummary]:
-        exercises = await run_in_threadpool(self._store.recent, LIST_LIMIT)
+        exercises = await run_in_threadpool(self._store.summaries)
         return [ExerciseSummary.from_exercise(exercise) for exercise in exercises]
 
     async def get(self, exercise_id: str) -> ExerciseDetail:

@@ -80,6 +80,7 @@ export function useSubmitInvestigation(exerciseId: string, saver: DraftSaver) {
     onSuccess: (submitted) => {
       client.setQueryData(keyOf(exerciseId), submitted);
       void client.invalidateQueries({ queryKey: ["exercises"], exact: true });
+      void client.invalidateQueries({ queryKey: ["reports"] });
     },
   });
 }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AI SOC Simulator
+Comment=Practise investigating security alerts
+Exec="@COMMAND@" --open
+Icon=ai-soc-simulator
+Terminal=true
+Categories=Education;

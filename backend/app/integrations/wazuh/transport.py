@@ -3,6 +3,7 @@
 The clients themselves are independent: each has its own address, credentials and login method.
 """
 
+import asyncio
 import json
 import socket
 import ssl
@@ -14,6 +15,8 @@ import httpx
 from app.integrations.wazuh.errors import WazuhError, http_error, invalid_response
 
 TIMEOUT = httpx.Timeout(20.0, connect=5.0)
+# The limits above restart with every part of a reply, so a slow server needs one for the whole.
+TOTAL_TIMEOUT_SECONDS = 40
 MAX_RESPONSE_BYTES = 20 * 1024 * 1024
 
 TlsMode = Literal["system", "custom_ca", "pinned", "insecure"]
@@ -81,9 +84,12 @@ class WazuhTransport:
     ) -> dict[str, Any]:
         content = bytearray()
         try:
-            async with self._client.stream(
-                method, path, auth=auth, headers=headers, params=params, json=body
-            ) as response:
+            async with (
+                asyncio.timeout(TOTAL_TIMEOUT_SECONDS),
+                self._client.stream(
+                    method, path, auth=auth, headers=headers, params=params, json=body
+                ) as response,
+            ):
                 status = response.status_code
                 async for chunk in response.aiter_bytes():
                     content += chunk
@@ -91,7 +97,7 @@ class WazuhTransport:
                         raise WazuhError(
                             "response_too_large", "Wazuh sent too much data. Narrow the search."
                         )
-        except httpx.TimeoutException as error:
+        except (httpx.TimeoutException, TimeoutError) as error:
             raise WazuhError(
                 "timeout", "Wazuh did not respond in time. Check the host, port and firewall."
             ) from error
@@ -102,7 +108,7 @@ class WazuhTransport:
             raise http_error(status)
         try:
             data = json.loads(content)
-        except ValueError as error:
+        except (ValueError, RecursionError) as error:  # invalid, or nested too deeply
             raise invalid_response() from error
         if not isinstance(data, dict):
             raise invalid_response()
