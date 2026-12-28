@@ -8,12 +8,13 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection
 
-from app.core.config import BACKEND_ROOT
+from app.core.config import BACKEND_ROOT, resource_dir
 
 
 def _config(database_path: Path | None = None) -> Config:
     config = Config()
-    config.set_main_option("script_location", str(BACKEND_ROOT / "alembic").replace("%", "%%"))
+    scripts = resource_dir("migrations", BACKEND_ROOT / "alembic")
+    config.set_main_option("script_location", str(scripts).replace("%", "%%"))
     config.attributes["database_path"] = database_path
     return config
 

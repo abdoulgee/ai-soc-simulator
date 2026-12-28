@@ -29,3 +29,11 @@
 - Optional AI provider: local models and other servers with the Chat Completions API, or Claude. It can
   vary an exercise within the rules of a scenario and explain a submitted investigation. It cannot run
   commands, add actions or change a score.
+- Installable Linux release for a single user, with a menu entry, an upgrade path and an uninstaller.
+  It needs Python but not Node.js. Dependencies are pinned and verified by hash.
+- Command-line options `--open` and `--version`.
+
+### Fixed
+
+- Closing the terminal window now stops the application properly, including the cleanup of a running
+  exercise.

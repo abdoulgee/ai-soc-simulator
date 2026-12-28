@@ -169,3 +169,14 @@ Completions API. Nothing outside `ai/providers` knows which one is in use.
 - Phase 8: try a real local model and a real Claude key. Only stand-ins were used so far.
 - If WebSockets are added: check `Origin` on them; the current guard covers HTTP only.
 - Phase 11: the migrations folder is read from the source tree, so packaging must include it.
+
+## Releases
+
+`scripts/build-release.sh` builds one Python wheel. The files that live outside the Python package in
+the repository, the built frontend and the migrations, are copied into `app/bundle` inside it.
+`resource_dir` in `core/config.py` uses that directory when it exists.
+
+`packaging/install.sh` creates a new virtual environment for every installation and switches the
+command to it only when everything succeeded, so a failed upgrade leaves the old version working.
+Dependencies are pinned in `packaging/requirements.txt` and pip checks their hashes. A distribution
+package (RPM or DEB) was left out: it would need root and a separate build for each distribution.
