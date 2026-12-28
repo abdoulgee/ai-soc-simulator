@@ -12,23 +12,28 @@ from app.core.config import Settings
 from app.database.database import Database
 from app.database.migrations import current_revision, head_revision
 from app.database.models import utc_now
-from app.database.repositories.settings import SettingsRepository
 from app.schemas.system import (
+    AiProviderStatus,
     DatabaseHealth,
     HealthResponse,
     Integrations,
-    IntegrationStatus,
     SetupStatusResponse,
     SystemInfoResponse,
 )
+from app.services.wazuh import WazuhService
 
 logger = logging.getLogger(__name__)
 
-SETUP_COMPLETED_KEY = "setup.completed"
-
 
 class SystemService:
-    def __init__(self, settings: Settings, database: Database, started_at: datetime) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        database: Database,
+        wazuh: WazuhService,
+        started_at: datetime,
+    ) -> None:
+        self._wazuh = wazuh
         self._settings = settings
         self._database = database
         self._started_at = started_at
@@ -68,8 +73,7 @@ class SystemService:
         )
 
     def info(self) -> SystemInfoResponse:
-        # No integration can be configured before Phase 2 (Wazuh) and Phase 8 (AI).
-        not_configured = IntegrationStatus(status="not_configured")
+        checks = self._wazuh.checks()
         return SystemInfoResponse(
             name=APP_NAME,
             version=__version__,
@@ -81,13 +85,12 @@ class SystemService:
             data_dir=str(self._settings.data_dir),
             database_path=str(self._settings.database_path),
             integrations=Integrations(
-                wazuh_manager=not_configured,
-                wazuh_indexer=not_configured,
-                ai_provider=not_configured,
+                wazuh_manager=checks["manager"],
+                wazuh_indexer=checks["indexer"],
+                ai_provider=AiProviderStatus(),
             ),
         )
 
     def setup_status(self) -> SetupStatusResponse:
-        with self._database.session() as session:
-            completed = SettingsRepository(session).get(SETUP_COMPLETED_KEY, False)
-        return SetupStatusResponse(completed=completed is True)
+        checks = self._wazuh.checks().values()
+        return SetupStatusResponse(completed=all(c.last_success_at is not None for c in checks))

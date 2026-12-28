@@ -79,7 +79,7 @@ def test_session_rolls_back_on_error(database: Database) -> None:
 def test_audit_redacts_secrets_and_keeps_utc(db_path: Path, database: Database) -> None:
     before = datetime.now(UTC)
     with database.session() as session:
-        AuditRepository(session).record("test.event", user="admin", password="hunter2")  # noqa: S106
+        AuditRepository(session).record("test.event", user="admin", password="hunter2")
     with database.session() as session:
         entry = session.scalars(select(AuditLog)).one()
         assert before <= entry.occurred_at <= datetime.now(UTC)

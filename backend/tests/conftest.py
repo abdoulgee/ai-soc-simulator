@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+from tests.fake_wazuh import Certificates, FakeWazuh, create_certificates, serve
 
 BASE_URL = "http://127.0.0.1:8420"
 
@@ -21,6 +22,19 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
 
 
+@pytest.fixture(scope="session")
+def certificates(tmp_path_factory: pytest.TempPathFactory) -> Certificates:
+    return create_certificates(tmp_path_factory.mktemp("certificates"))
+
+
+@pytest.fixture
+def fake(certificates: Certificates) -> Iterator[FakeWazuh]:
+    """A fake Wazuh over real HTTPS, using the self-signed certificate Wazuh generates."""
+    wazuh = FakeWazuh()
+    with serve(wazuh, certificates.wazuh):
+        yield wazuh
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     dist = tmp_path / "dist"
@@ -31,6 +45,8 @@ def settings(tmp_path: Path) -> Settings:
         data_dir=tmp_path / "data",
         frontend_dist=dist,
         allowed_origins=["http://127.0.0.1:5173"],
+        # Tests must never touch the developer's keyring.
+        secret_store="file",
     )
 
 

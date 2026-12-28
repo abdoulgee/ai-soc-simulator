@@ -13,6 +13,19 @@ from app.schemas.errors import ErrorBody, ErrorDetail, ErrorResponse
 logger = logging.getLogger(__name__)
 
 
+class AppError(Exception):
+    """An expected failure with a stable code and a message that is safe to show."""
+
+    status_code = 400
+
+    def __init__(self, code: str, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        if status_code is not None:
+            self.status_code = status_code
+
+
 def error_response(
     status_code: int,
     code: str,
@@ -38,6 +51,11 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+async def _app_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, AppError)  # noqa: S101 - narrows the type for mypy
+    return error_response(exc.status_code, exc.code, exc.message, _request_id(request))
+
+
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)  # noqa: S101 - narrows the type for mypy
     # Do not echo the rejected input: it may contain a credential.
@@ -60,5 +78,6 @@ async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _http_error)
+    app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(Exception, _unexpected_error)

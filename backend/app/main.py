@@ -16,12 +16,18 @@ from app.core.config import Settings
 from app.core.exceptions import register_exception_handlers
 from app.core.frontend import FrontendFiles
 from app.core.logging import configure_logging
-from app.core.security import OriginGuardMiddleware, RequestContextMiddleware
+from app.core.secrets import create_secret_store
+from app.core.security import (
+    OriginGuardMiddleware,
+    RequestContextMiddleware,
+    RequestSizeLimitMiddleware,
+)
 from app.database.database import Database
 from app.database.migrations import upgrade_to_head
 from app.database.models import utc_now
 from app.database.repositories.audit import AuditRepository
 from app.services.system import SystemService
+from app.services.wazuh import WazuhService
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +46,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.ensure_data_dir()
         await run_in_threadpool(upgrade_to_head, settings.database_path)
         database = Database(settings.database_path)
-        app.state.system_service = SystemService(settings, database, utc_now())
+        wazuh_service = WazuhService(database, create_secret_store(settings))
+        app.state.wazuh_service = wazuh_service
+        app.state.system_service = SystemService(settings, database, wazuh_service, utc_now())
         await run_in_threadpool(_audit, database, "application.started")
         logger.info("Application started", extra={"data_dir": str(settings.data_dir)})
         try:
@@ -65,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     # The last middleware added runs first.
+    app.add_middleware(RequestSizeLimitMiddleware)
     app.add_middleware(OriginGuardMiddleware, trusted_origins=settings.trusted_origins)
     app.add_middleware(
         CORSMiddleware,

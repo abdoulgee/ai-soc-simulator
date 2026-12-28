@@ -4,7 +4,14 @@ from alembic import context
 
 from app.core.config import Settings
 from app.database.database import create_sqlite_engine
-from app.database.models import Base
+from app.database.models import Base, UtcDateTime
+
+
+def render_item(kind: str, item: object, _context: object) -> str | bool:
+    """Migrations must not depend on application code, which changes over time."""
+    if kind == "type" and isinstance(item, UtcDateTime):
+        return "sa.DateTime()"
+    return False
 
 
 def run_migrations() -> None:
@@ -19,7 +26,10 @@ def run_migrations() -> None:
         with engine.connect() as connection:
             # Batch mode is required for most ALTER TABLE operations on SQLite.
             context.configure(
-                connection=connection, target_metadata=Base.metadata, render_as_batch=True
+                connection=connection,
+                target_metadata=Base.metadata,
+                render_as_batch=True,
+                render_item=render_item,
             )
             with context.begin_transaction():
                 context.run_migrations()

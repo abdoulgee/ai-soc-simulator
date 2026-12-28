@@ -1,4 +1,5 @@
 import sqlite3
+from collections.abc import Iterator
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -13,7 +14,7 @@ def test_health_ok(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["database"]["schema_revision"] == body["database"]["expected_revision"] == "0001"
+    assert body["database"]["schema_revision"] == body["database"]["expected_revision"] == "0002"
 
 
 def test_health_reports_schema_mismatch(client: TestClient, settings: Settings) -> None:
@@ -40,7 +41,7 @@ def test_health_reports_unreadable_database(client: TestClient, settings: Settin
 def test_system_info(client: TestClient, settings: Settings) -> None:
     body = client.get("/api/v1/system/info").json()
     assert body["database_path"] == str(settings.database_path)
-    assert {item["status"] for item in body["integrations"].values()} == {"not_configured"}
+    assert {item["state"] for item in body["integrations"].values()} == {"not_configured"}
 
 
 def test_setup_is_incomplete_on_a_new_install(client: TestClient) -> None:
@@ -130,3 +131,13 @@ def test_api_runs_without_a_frontend_build(settings: Settings) -> None:
     with TestClient(create_app(bare), base_url=BASE_URL) as client:
         assert client.get("/api/v1/health").status_code == 200
         assert client.get("/").status_code == 404
+
+
+def test_oversized_bodies_are_rejected(client: TestClient) -> None:
+    def chunks() -> Iterator[bytes]:  # sent without a Content-Length header
+        for _ in range(20):
+            yield b"x" * 100_000
+
+    for content in (b"x" * 1_100_000, chunks()):
+        response = client.put("/api/v1/wazuh/connections/manager", content=content)
+        assert response.status_code == 413

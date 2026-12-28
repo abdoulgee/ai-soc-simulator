@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     data_dir: Path = Field(default_factory=default_data_dir)
     frontend_dist: Path = BACKEND_ROOT.parent / "frontend" / "dist"
+    # "auto" uses the desktop keyring when there is one, otherwise a file only the user can read.
+    secret_store: Literal["auto", "keyring", "file"] = "auto"  # noqa: S105
     # Extra browser origins allowed to call the API. Only the Vite dev server needs this.
     allowed_origins: list[str] = []
 

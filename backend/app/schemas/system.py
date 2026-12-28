@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.schemas.wazuh import ConnectionCheck
+
 
 class DatabaseHealth(BaseModel):
     status: Literal["ok", "error"]
@@ -18,15 +20,15 @@ class HealthResponse(BaseModel):
     database: DatabaseHealth
 
 
-class IntegrationStatus(BaseModel):
-    # Phase 2 adds the states that need a real connection test.
-    status: Literal["not_configured"]
+class AiProviderStatus(BaseModel):
+    # Phase 8 adds real provider connections.
+    state: Literal["not_configured"] = "not_configured"
 
 
 class Integrations(BaseModel):
-    wazuh_manager: IntegrationStatus
-    wazuh_indexer: IntegrationStatus
-    ai_provider: IntegrationStatus
+    wazuh_manager: ConnectionCheck
+    wazuh_indexer: ConnectionCheck
+    ai_provider: AiProviderStatus
 
 
 class SystemInfoResponse(BaseModel):
@@ -43,4 +45,5 @@ class SystemInfoResponse(BaseModel):
 
 
 class SetupStatusResponse(BaseModel):
+    # True once both Wazuh connections have worked with their current details.
     completed: bool
