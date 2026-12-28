@@ -117,6 +117,7 @@ class CorrelationService:
                 items.append(
                     RelatedAlert.model_validate(
                         {
+                            "id": stored.id,
                             "alert": detail,
                             "confidence": stored.confidence,
                             "reasons": stored.reasons,

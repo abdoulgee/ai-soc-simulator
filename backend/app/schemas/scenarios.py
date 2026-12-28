@@ -15,6 +15,7 @@ from app.engine.scenario_schema import (
     Difficulty,
     RiskLevel,
     Scenario,
+    Task,
     TelemetryMode,
 )
 
@@ -52,6 +53,16 @@ class TaskOutput(BaseModel):
     type: Literal["single_choice", "multiple_choice", "text"]
     prompt: str
     options: list[TaskOption]
+
+    @classmethod
+    def from_task(cls, task: Task) -> Self:
+        options = task.options if isinstance(task, ChoiceTask) else []
+        return cls(
+            id=task.id,
+            type=task.type,
+            prompt=task.prompt,
+            options=[TaskOption(id=option.id, label=option.label) for option in options],
+        )
 
 
 class PermittedAction(BaseModel):
@@ -94,17 +105,7 @@ class ScenarioDetail(ScenarioSummary):
                 EvidencePreview(source=item.source, description=item.description)
                 for item in scenario.expected_evidence
             ],
-            tasks=[
-                TaskOutput(
-                    id=task.id,
-                    type=task.type,
-                    prompt=task.prompt,
-                    options=[TaskOption(id=o.id, label=o.label) for o in task.options]
-                    if isinstance(task, ChoiceTask)
-                    else [],
-                )
-                for task in scenario.analyst_tasks
-            ],
+            tasks=[TaskOutput.from_task(task) for task in scenario.analyst_tasks],
         )
 
 

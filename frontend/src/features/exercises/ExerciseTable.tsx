@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
-import { EXERCISE_VIEWS } from "@/features/exercises/labels";
+import { EXERCISE_VIEWS, INVESTIGATION_VIEWS } from "@/features/exercises/labels";
 import type { ExerciseSummary } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
@@ -13,7 +13,7 @@ export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
         <caption className="sr-only">Exercises, newest first</caption>
         <thead className="border-b border-line text-muted">
           <tr>
-            {["Scenario", "Status", "Started", "Ended"].map((label) => (
+            {["Scenario", "Simulation", "Investigation", "Started", "Ended"].map((label) => (
               <th key={label} scope="col" className="px-4 py-2 font-normal">
                 {label}
               </th>
@@ -30,6 +30,13 @@ export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
               </th>
               <td className={CELL}>
                 <StatusIndicator {...EXERCISE_VIEWS[exercise.status]} />
+              </td>
+              <td className={CELL}>
+                {exercise.started_at ? (
+                  <StatusIndicator {...INVESTIGATION_VIEWS[exercise.investigation_status]} />
+                ) : (
+                  "–"
+                )}
               </td>
               {[exercise.started_at, exercise.ended_at].map((time, index) => (
                 <td key={index} className={`${CELL} font-mono text-[13px] whitespace-nowrap`}>

@@ -10,7 +10,7 @@ Start from an existing file:
 | --- | --- |
 | `ssh-login-attempts.yaml` | Native activity, detected by Wazuh |
 | `unexpected-file-changes.yaml` | Native activity with automatic cleanup |
-| `stolen-account.yaml` | Synthetic records only, no Wazuh needed |
+| `stolen-account.yaml`, `unfamiliar-web-file.yaml`, `quiet-connections.yaml` | Synthetic records only, no Wazuh needed |
 
 ## Fields
 

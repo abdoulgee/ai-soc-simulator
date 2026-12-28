@@ -5,6 +5,7 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { Panel } from "@/components/common/Panel";
 import { AlertDetailPanel } from "@/features/alerts/AlertDetailPanel";
 import { SeverityBadge } from "@/features/alerts/SeverityBadge";
+import { EvidenceCheckbox, type EvidenceMarks } from "@/features/exercises/EvidenceCheckbox";
 import { CONFIDENCES, REASONS } from "@/features/exercises/labels";
 import { useExerciseAlerts, useSearchAlertsAgain } from "@/features/exercises/queries";
 import type { ExerciseAlerts, RelatedAlert } from "@/types/api";
@@ -16,15 +17,21 @@ interface TableProps {
   items: RelatedAlert[];
   selected: string | undefined;
   onSelect: (key: string) => void;
+  marks?: EvidenceMarks;
 }
 
-function AlertRows({ items, selected, onSelect }: TableProps) {
+function AlertRows({ items, selected, onSelect, marks }: TableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left">
         <caption className="sr-only">Wazuh alerts related to this exercise</caption>
         <thead className="border-b border-line text-muted">
           <tr>
+            {marks && (
+              <th scope="col" className="px-4 py-2 font-normal">
+                Evidence
+              </th>
+            )}
             {["Severity", "Time", "Rule", "Description", "Match"].map((label) => (
               <th key={label} scope="col" className="px-4 py-2 font-normal">
                 {label}
@@ -42,6 +49,16 @@ function AlertRows({ items, selected, onSelect }: TableProps) {
                 onClick={() => onSelect(keyOf(item))}
                 className={`cursor-pointer hover:bg-elevated ${isSelected ? "bg-elevated" : ""}`}
               >
+                {marks && (
+                  <td className="px-4 py-2" onClick={(event) => event.stopPropagation()}>
+                    <EvidenceCheckbox
+                      marks={marks}
+                      source="wazuh"
+                      id={String(item.id)}
+                      label={`${alert.rule.description ?? "Alert"}, ${alert.timestamp ? formatDateTime(alert.timestamp) : "unknown time"}`}
+                    />
+                  </td>
+                )}
                 <td className="px-4 py-2">
                   <SeverityBadge severity={alert.severity} level={alert.rule.level} />
                 </td>
@@ -78,7 +95,12 @@ function Empty({ alerts }: { alerts: ExerciseAlerts }) {
   );
 }
 
-export function RelatedAlerts({ exerciseId }: { exerciseId: string }) {
+interface Props {
+  exerciseId: string;
+  marks?: EvidenceMarks;
+}
+
+export function RelatedAlerts({ exerciseId, marks }: Props) {
   const search = useExerciseAlerts(exerciseId);
   const again = useSearchAlertsAgain(exerciseId);
   const [selected, setSelected] = useState<string>();
@@ -141,6 +163,7 @@ export function RelatedAlerts({ exerciseId }: { exerciseId: string }) {
           <AlertRows
             items={alerts.items}
             selected={selected}
+            marks={marks}
             onSelect={(key) => setSelected(key === selected ? undefined : key)}
           />
         ) : (

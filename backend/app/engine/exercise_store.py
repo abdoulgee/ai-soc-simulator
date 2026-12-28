@@ -61,14 +61,14 @@ class ExerciseStore:
     def get(self, exercise_id: str) -> Exercise:
         with self._database.session() as session:
             exercise = _require(ExerciseRepository(session), exercise_id)
-            _ = exercise.actions  # load before the session closes
+            _ = exercise.actions, exercise.investigation  # load before the session closes
             return exercise
 
     def recent(self, limit: int) -> Sequence[Exercise]:
         with self._database.session() as session:
             exercises = ExerciseRepository(session).recent(limit)
             for exercise in exercises:
-                _ = exercise.actions
+                _ = exercise.actions, exercise.investigation
             return exercises
 
     def interrupted(self) -> list[str]:

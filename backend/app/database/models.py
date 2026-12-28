@@ -120,6 +120,7 @@ class Exercise(Base):
     actions: Mapped[list["SimulationAction"]] = relationship(
         order_by="SimulationAction.sequence", cascade="all, delete-orphan"
     )
+    investigation: Mapped["Investigation | None"] = relationship(cascade="all, delete-orphan")
 
 
 class SimulationAction(Base):
@@ -158,3 +159,20 @@ class ExerciseAlert(Base):
     reasons: Mapped[list[str]] = mapped_column(JSON)
     source: Mapped[dict[str, Any]] = mapped_column(JSON)
     found_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+class Investigation(Base):
+    """The analyst's draft or submitted work. It is saved as a whole, so its parts are JSON."""
+
+    __tablename__ = "investigations"
+
+    exercise_id: Mapped[str] = mapped_column(
+        ForeignKey("exercises.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int]
+    answers: Mapped[dict[str, Any]] = mapped_column(JSON)
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    notes: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    affected_systems: Mapped[str] = mapped_column(String(500))
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    submitted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

@@ -1,0 +1,240 @@
+# All records are invented. Addresses come from ranges reserved for documentation (RFC 5737), and
+# names from the reserved example domains (RFC 2606).
+id: quiet-connections
+version: 1
+name: Connections nobody noticed
+summary: Network records from a fictional office look unremarkable one by one. Look at them together.
+description: >-
+  You receive a set of training records about network connections in a fictional office. It has the
+  workstation "ws-07" (192.0.2.17), the file server "files-01" (192.0.2.30) and the backup server
+  "backup-01" (192.0.2.50). Find out what happened, which computer is affected, and what was lost.
+category: network
+difficulty: intermediate
+estimated_minutes: 30
+objectives:
+  - Recognise a pattern in connections that look harmless one by one.
+  - Follow activity from one computer to another.
+  - Tell a routine large transfer from one that needs a response.
+telemetry_mode: synthetic
+risk_level: none
+safety_notes:
+  - Nothing runs on your computer. You only read invented records.
+  - The records are labelled as synthetic and are never sent to Wazuh.
+execution_limits:
+  maximum_duration_seconds: 3600
+  maximum_actions: 0
+cleanup_policy:
+  mode: none
+  description: Nothing needs to be cleaned up.
+expected_evidence:
+  - source: synthetic
+    id: contact
+    description: Records about repeated contact with one address.
+    event_ids: [syn-03, syn-04, syn-05, syn-06, syn-07]
+  - source: synthetic
+    id: exploration
+    description: Records about one computer exploring another.
+    event_ids: [syn-08]
+  - source: synthetic
+    id: movement
+    description: Records about large amounts of data on the move.
+    event_ids: [syn-09, syn-11]
+synthetic_events:
+  - id: syn-01
+    offset_seconds: 0
+    severity: low
+    title: Name looked up
+    host: ws-07
+    log: "dns: 192.0.2.17 asked for updates.example.com, answer 192.0.2.80"
+  - id: syn-02
+    offset_seconds: 10
+    severity: low
+    title: Connection closed
+    host: ws-07
+    log: "flow: 192.0.2.17:50210 -> 192.0.2.80:443 tcp sent=4120 received=88213004 duration=9s"
+  - id: syn-03
+    offset_seconds: 600
+    severity: low
+    title: Name looked up
+    host: ws-07
+    log: "dns: 192.0.2.17 asked for cdn-sync.example.net, answer 198.51.100.23"
+  - id: syn-04
+    offset_seconds: 601
+    severity: low
+    title: Connection closed
+    host: ws-07
+    log: "flow: 192.0.2.17:50344 -> 198.51.100.23:443 tcp sent=612 received=240 duration=1s"
+  - id: syn-05
+    offset_seconds: 661
+    severity: low
+    title: Connection closed
+    host: ws-07
+    log: "flow: 192.0.2.17:50351 -> 198.51.100.23:443 tcp sent=612 received=240 duration=1s"
+  - id: syn-06
+    offset_seconds: 721
+    severity: low
+    title: Connection closed
+    host: ws-07
+    log: "flow: 192.0.2.17:50360 -> 198.51.100.23:443 tcp sent=612 received=240 duration=1s"
+  - id: syn-07
+    offset_seconds: 781
+    severity: low
+    title: Connection closed
+    host: ws-07
+    log: "flow: 192.0.2.17:50372 -> 198.51.100.23:443 tcp sent=612 received=1904 duration=1s"
+  - id: syn-08
+    offset_seconds: 900
+    severity: medium
+    title: Many ports contacted
+    host: files-01
+    log: "firewall: 192.0.2.17 -> 192.0.2.30 tcp ports 22,80,139,443,445,3389,5432,8080 within 4s"
+  - id: syn-09
+    offset_seconds: 980
+    severity: low
+    title: Connection closed
+    host: files-01
+    log: "flow: 192.0.2.17:50901 -> 192.0.2.30:445 tcp sent=88211 received=1894002113 duration=61s"
+  - id: syn-10
+    offset_seconds: 1100
+    severity: medium
+    title: Large transfer
+    host: files-01
+    log: "flow: 192.0.2.30:41822 -> 192.0.2.50:873 tcp sent=5120334871 received=20118 duration=95s job=nightly-backup"
+  - id: syn-11
+    offset_seconds: 1260
+    severity: medium
+    title: Large transfer
+    host: ws-07
+    log: "flow: 192.0.2.17:51022 -> 198.51.100.23:443 tcp sent=1893640220 received=9120 duration=214s"
+analyst_tasks:
+  - id: host
+    type: single_choice
+    prompt: Which computer does the attacker control?
+    options:
+      - { id: ws-07, label: ws-07 }
+      - { id: files-01, label: files-01 }
+      - { id: backup-01, label: backup-01 }
+  - id: pattern
+    type: single_choice
+    prompt: What best explains the small connections to 198.51.100.23?
+    options:
+      - { id: updates, label: A program looks for software updates }
+      - { id: check-in, label: A program regularly asks an outside server for instructions }
+      - { id: backup, label: The backup checks its connection }
+      - { id: guessing, label: Somebody guesses passwords }
+  - id: impact
+    type: single_choice
+    prompt: What was the result?
+    options:
+      - { id: nothing, label: No data left the office }
+      - { id: files-copied, label: About 1.9 GB from files-01 was sent outside through ws-07 }
+      - { id: backup-stolen, label: The nightly backup was sent outside }
+      - { id: outage, label: files-01 stopped working }
+  - id: techniques
+    type: multiple_choice
+    prompt: Which MITRE ATT&CK techniques do the records show?
+    options:
+      - { id: t1071-001, label: "T1071.001 Application Layer Protocol: Web Protocols" }
+      - { id: t1046, label: T1046 Network Service Discovery }
+      - { id: t1041, label: T1041 Exfiltration Over C2 Channel }
+      - { id: t1110, label: T1110 Brute Force }
+      - { id: t1498, label: T1498 Network Denial of Service }
+  - id: response
+    type: multiple_choice
+    prompt: Which responses are appropriate?
+    options:
+      - { id: isolate-ws, label: Disconnect ws-07 from the network and preserve its evidence }
+      - { id: block-and-search, label: Block 198.51.100.23 and look for other computers that contacted it }
+      - { id: assess-files, label: Find out which files were copied and who must be told }
+      - { id: stop-backup, label: Turn off the nightly backup }
+      - { id: reinstall-first, label: Reinstall ws-07 before anything else }
+  - id: report
+    type: text
+    prompt: Describe what happened, how you know it, and which large transfer was ordinary.
+evaluation_rubric:
+  summary: >-
+    A program on ws-07 contacted 198.51.100.23 every minute. After a longer answer, ws-07 explored
+    files-01, copied about 1.9 GB over file sharing, and sent the same amount to that address. The
+    software update and the nightly backup to backup-01 were ordinary.
+  criteria:
+    - id: identify-host
+      type: answer
+      category: threat_identification
+      importance: critical
+      points: 15
+      task_id: host
+      correct: [ws-07]
+      explanation: ws-07 starts every suspicious connection. files-01 only answers it.
+    - id: identify-pattern
+      type: answer
+      category: threat_identification
+      importance: required
+      points: 10
+      task_id: pattern
+      correct: [check-in]
+      explanation: Connections of the same size exactly every 60 seconds come from a program, not a person.
+    - id: collect-contact
+      type: evidence
+      category: evidence_collection
+      importance: required
+      points: 10
+      evidence_id: contact
+      minimum: 3
+      explanation: One connection says little. Several with the same interval and size show the pattern.
+    - id: collect-exploration
+      type: evidence
+      category: event_correlation
+      importance: required
+      points: 10
+      evidence_id: exploration
+      minimum: 1
+      explanation: Eight ports in four seconds is a search for services, two minutes after the longer answer.
+    - id: collect-movement
+      type: evidence
+      category: event_correlation
+      importance: required
+      points: 15
+      evidence_id: movement
+      minimum: 2
+      explanation: The amount copied from files-01 nearly equals the amount sent outside shortly after.
+    - id: assess-impact
+      type: answer
+      category: impact_assessment
+      importance: critical
+      points: 15
+      task_id: impact
+      correct: [files-copied]
+      explanation: The two transfers match in size and order. The backup went to backup-01 inside the office.
+    - id: name-techniques
+      type: answer
+      category: attack_technique
+      importance: required
+      points: 10
+      task_id: techniques
+      correct: [t1071-001, t1046, t1041]
+      explanation: The records show control over a web port, a search for services, and data sent over the same channel.
+    - id: choose-response
+      type: answer
+      category: response
+      importance: critical
+      points: 10
+      task_id: response
+      correct: [isolate-ws, block-and-search, assess-files]
+      explanation: Contain the computer, check for others, and find out what was lost.
+    - id: write-report
+      type: text
+      category: report_quality
+      importance: optional
+      points: 5
+      task_id: report
+      minimum_words: 40
+      explanation: A complete account covers contact, exploration, copying and sending. Only its length is checked.
+  penalties:
+    - task_id: response
+      option_id: reinstall-first
+      points: 10
+      reason: Reinstalling first destroys the evidence of how the attacker got in.
+    - task_id: response
+      option_id: stop-backup
+      points: 5
+      reason: The backup is ordinary, and the office needs it for recovery.

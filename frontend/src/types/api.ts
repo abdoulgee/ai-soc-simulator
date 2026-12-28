@@ -191,6 +191,7 @@ export interface ExerciseSummary {
   started_at: string | null;
   ended_at: string | null;
   end_message: string | null;
+  investigation_status: InvestigationStatus;
 }
 
 export interface SimulationAction {
@@ -241,6 +242,7 @@ export type Confidence = "high" | "medium" | "low";
 export type MatchReason = "same_endpoint" | "in_time_window" | "names_activity" | "rule_fits";
 
 export interface RelatedAlert {
+  id: number;
   alert: AlertDetail;
   confidence: Confidence;
   reasons: MatchReason[];
@@ -255,4 +257,44 @@ export interface ExerciseAlerts {
   checked_at: string | null;
   is_complete: boolean;
   items: RelatedAlert[];
+}
+
+export type InvestigationStatus = "none" | "draft" | "submitted";
+export type EvidenceSource = "wazuh" | "synthetic";
+
+export interface EvidenceLink {
+  source: EvidenceSource;
+  id: string;
+  comment: string;
+}
+
+export interface Note {
+  id: string;
+  kind: "observation" | "hypothesis";
+  text: string;
+  created_at: string;
+}
+
+/** Option IDs for a choice question, or the text of a written answer. */
+export type Answer = string[] | string;
+
+export interface InvestigationWork {
+  answers: Record<string, Answer>;
+  evidence: EvidenceLink[];
+  notes: Note[];
+  affected_systems: string;
+}
+
+export interface Investigation extends InvestigationWork {
+  status: InvestigationStatus;
+  revision: number;
+  updated_at: string | null;
+  submitted_at: string | null;
+  tasks: ScenarioTask[];
+  can_submit: boolean;
+}
+
+export interface InvestigationInput extends Omit<InvestigationWork, "notes"> {
+  revision: number;
+  notes: Omit<Note, "created_at">[];
 }

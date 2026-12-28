@@ -10,8 +10,7 @@ import { StatusIndicator } from "@/components/common/StatusIndicator";
 import { ActionHistory, describeParameters } from "@/features/exercises/ActionHistory";
 import { EXERCISE_VIEWS, isActive } from "@/features/exercises/labels";
 import { useControlExercise, useDecideAction, useExercise } from "@/features/exercises/queries";
-import { RelatedAlerts } from "@/features/exercises/RelatedAlerts";
-import { SyntheticRecords } from "@/features/exercises/SyntheticRecords";
+import { InvestigationWorkspace } from "@/features/investigations/InvestigationWorkspace";
 import { TELEMETRY_MODES } from "@/features/scenarios/labels";
 import { ApiError } from "@/services/api-client";
 import type { ExerciseDetail, SimulationAction } from "@/types/api";
@@ -115,17 +114,13 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
     : "–";
   const waiting = actions.find((action) => action.status === "awaiting_approval");
   const completed = actions.filter((action) => action.status === "completed").length;
-  const usesWazuh = exercise.telemetry_mode !== "synthetic";
 
   return (
-    <div className="grid max-w-7xl items-start gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid max-w-[110rem] items-start gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-6">
         <p className="max-w-prose text-base">{exercise.description}</p>
         {waiting && <Approval key={waiting.id} exerciseId={exercise.id} action={waiting} />}
-        {exercise.synthetic_records.length > 0 && (
-          <SyntheticRecords records={exercise.synthetic_records} />
-        )}
-        {usesWazuh && started && <RelatedAlerts exerciseId={exercise.id} />}
+        {started && <InvestigationWorkspace key={exercise.id} exercise={exercise} />}
         {planned > 0 && (
           <details className="rounded border border-line bg-card">
             <summary className="cursor-pointer px-4 py-2.5 font-medium">
@@ -177,9 +172,6 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
             },
           ]}
         />
-        <p className="border-t border-line px-4 py-3 text-muted">
-          Recording and submitting findings is planned for phase 6. Until then, keep your own notes.
-        </p>
       </Panel>
     </div>
   );

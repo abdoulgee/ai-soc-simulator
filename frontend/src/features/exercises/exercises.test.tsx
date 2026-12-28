@@ -206,6 +206,7 @@ test("a Wazuh exercise needs the agent of this computer", async () => {
 });
 
 const RELATED = {
+  id: 12,
   alert: makeAlert(1, "medium", 10),
   confidence: "low" as const,
   reasons: ["same_endpoint" as const, "rule_fits" as const],
