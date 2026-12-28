@@ -6,6 +6,8 @@ import { NAV_ITEMS } from "@/components/navigation/nav-items";
 import { AlertsPage } from "@/features/alerts/AlertsPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
+import { ScenarioDetailPage } from "@/features/scenarios/ScenarioDetailPage";
+import { ScenariosPage } from "@/features/scenarios/ScenariosPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 
 const NOT_FOUND = (
@@ -34,6 +36,8 @@ export const routes: RouteObject[] = [
       { path: "/", element: <OverviewPage />, errorElement: CRASHED },
       { path: "/soc", element: <AlertsPage />, errorElement: CRASHED },
       { path: "/integrations", element: <IntegrationsPage />, errorElement: CRASHED },
+      { path: "/scenarios", element: <ScenariosPage />, errorElement: CRASHED },
+      { path: "/scenarios/:id", element: <ScenarioDetailPage />, errorElement: CRASHED },
       { path: "/settings", element: <SettingsPage />, errorElement: CRASHED },
       ...NAV_ITEMS.flatMap(({ path, label, planned }) =>
         planned ? [{ path, element: <NotBuiltYet title={label} {...planned} /> }] : [],

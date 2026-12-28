@@ -64,7 +64,8 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 
 - **Phase 1, foundation:** complete.
 - **Phase 2, Wazuh integration:** implemented for Wazuh 4.x and tested against a simulated server. It has **not been verified against a real Wazuh installation yet**.
-- Scenarios, exercises and scoring are **not implemented yet**, and the application says so in those sections.
+- **Phase 3, scenarios:** complete. Three built-in scenarios can be browsed, but not started yet.
+- Exercises and scoring are **not implemented yet**, and the application says so in those sections.
 
 ## Getting Started
 
@@ -89,6 +90,7 @@ See `docs/wazuh.md` for which Wazuh version to install and how to connect it, an
 - `CLAUDE.md` — Instructions for Claude Code.
 - `docs/setup.md` — Setup, configuration and troubleshooting.
 - `docs/wazuh.md` — Installing and connecting Wazuh.
+- `docs/scenarios.md` — Writing scenarios.
 - `docs/architecture.md` — What is built so far, and the decisions behind it.
 - `docs/api.md` — Implemented API endpoints.
 - `CONTRIBUTING.md` — Development workflow.
@@ -103,4 +105,3 @@ Do not build a mock dashboard that only displays invented alerts. The applicatio
 ## Licence
 
 Apache License 2.0. See `LICENSE`.
-# ai-soc-simulator

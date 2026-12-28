@@ -119,3 +119,52 @@ export interface SystemInfo {
     ai_provider: { state: "not_configured" };
   };
 }
+
+export type Difficulty = "beginner" | "intermediate" | "advanced";
+export type TelemetryMode = "native" | "synthetic" | "mixed";
+export type RiskLevel = "none" | "low" | "medium";
+export type ScenarioCategory =
+  | "authentication"
+  | "privilege_escalation"
+  | "file_integrity"
+  | "process"
+  | "network";
+
+export interface ScenarioSummary {
+  id: string;
+  version: number;
+  name: string;
+  summary: string;
+  category: ScenarioCategory;
+  difficulty: Difficulty;
+  estimated_minutes: number;
+  telemetry_mode: TelemetryMode;
+  risk_level: RiskLevel;
+  objectives: string[];
+  requires_wazuh: boolean;
+}
+
+export interface ScenarioTask {
+  id: string;
+  type: "single_choice" | "multiple_choice" | "text";
+  prompt: string;
+  options: { id: string; label: string }[];
+}
+
+export interface ScenarioDetail extends ScenarioSummary {
+  description: string;
+  setup: string[];
+  required_wazuh_sources: string[];
+  allowed_action_ids: string[];
+  maximum_duration_seconds: number;
+  maximum_actions: number;
+  safety_notes: string[];
+  cleanup: string;
+  expected_evidence: { source: "wazuh" | "synthetic"; description: string }[];
+  tasks: ScenarioTask[];
+}
+
+export interface ScenarioList {
+  items: ScenarioSummary[];
+  rejected: { file: string; problems: { location: string; message: string }[] }[];
+}

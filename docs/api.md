@@ -13,6 +13,9 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `POST /wazuh/connections/{kind}/test` | Check the saved connection. A failed check returns 200 with `state: "check_failed"`. |
 | `GET /wazuh/alerts` | Search alerts. Requires `start` and `end` with a time zone. Optional: `severity`, `rule_id`, `agent`, `text`, `sort`, `order`, `offset`, `limit` (up to 100). |
 | `GET /wazuh/alerts/{index}/{document_id}` | One alert with its unmodified source document in `raw`. |
+| `GET /scenarios` | Scenario summaries, and files that were rejected with the reasons. |
+| `GET /scenarios/{id}` | One scenario, without its ground truth. |
+| `POST /scenarios/validate` | Check scenario YAML sent as `content`. Returns `valid` and `problems`; stores nothing. |
 
 Searches reach the first 10,000 matches. Failures from Wazuh return 502 with one of these codes:
 `connection_refused`, `connection_failed`, `host_not_found`, `timeout`, `tls_error`,

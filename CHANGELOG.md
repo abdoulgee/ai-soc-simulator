@@ -13,3 +13,5 @@
   pinning and passwords in the desktop keyring.
 - SOC dashboard with alert search, severity counts, paging and a detail panel with the raw event.
 - Request size limit.
+- Scenario file format with strict validation, three built-in scenarios, and a scenario library with
+  filters and detail pages.

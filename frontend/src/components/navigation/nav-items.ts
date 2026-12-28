@@ -22,12 +22,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { path: "/", label: "Overview", icon: LayoutDashboard },
   { path: "/soc", label: "SOC Dashboard", icon: ShieldAlert },
-  {
-    path: "/scenarios",
-    label: "Scenarios",
-    icon: ListTree,
-    planned: { phase: 3, purpose: "Choose a training scenario and review its safety information." },
-  },
+  { path: "/scenarios", label: "Scenarios", icon: ListTree },
   {
     path: "/exercises",
     label: "Exercises",

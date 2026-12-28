@@ -1,0 +1,127 @@
+"""What the analyst may see before an exercise.
+
+These models list fields explicitly. The rubric, Wazuh rule IDs and synthetic records are ground
+truth and must not be added.
+"""
+
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, Field
+
+from app.engine.scenario_schema import (
+    Category,
+    ChoiceTask,
+    Difficulty,
+    RiskLevel,
+    Scenario,
+    TelemetryMode,
+)
+
+
+class ScenarioSummary(BaseModel):
+    id: str
+    version: int
+    name: str
+    summary: str
+    category: Category
+    difficulty: Difficulty
+    estimated_minutes: int
+    telemetry_mode: TelemetryMode
+    risk_level: RiskLevel
+    objectives: list[str]
+    requires_wazuh: bool
+
+    @classmethod
+    def from_scenario(cls, scenario: Scenario) -> Self:
+        return cls(**_summary_fields(scenario))
+
+
+class EvidencePreview(BaseModel):
+    source: Literal["wazuh", "synthetic"]
+    description: str
+
+
+class TaskOption(BaseModel):
+    id: str
+    label: str
+
+
+class TaskOutput(BaseModel):
+    id: str
+    type: Literal["single_choice", "multiple_choice", "text"]
+    prompt: str
+    options: list[TaskOption]
+
+
+class ScenarioDetail(ScenarioSummary):
+    description: str
+    setup: list[str]
+    required_wazuh_sources: list[str]
+    allowed_action_ids: list[str]
+    maximum_duration_seconds: int
+    maximum_actions: int
+    safety_notes: list[str]
+    cleanup: str
+    expected_evidence: list[EvidencePreview]
+    tasks: list[TaskOutput]
+
+    @classmethod
+    def from_scenario(cls, scenario: Scenario) -> Self:
+        target = scenario.target_requirements
+        return cls(
+            **_summary_fields(scenario),
+            description=scenario.description,
+            setup=target.setup if target else [],
+            required_wazuh_sources=scenario.required_wazuh_sources,
+            allowed_action_ids=scenario.allowed_action_ids,
+            maximum_duration_seconds=scenario.execution_limits.maximum_duration_seconds,
+            maximum_actions=scenario.execution_limits.maximum_actions,
+            safety_notes=scenario.safety_notes,
+            cleanup=scenario.cleanup_policy.description,
+            expected_evidence=[
+                EvidencePreview(source=item.source, description=item.description)
+                for item in scenario.expected_evidence
+            ],
+            tasks=[
+                TaskOutput(
+                    id=task.id,
+                    type=task.type,
+                    prompt=task.prompt,
+                    options=[TaskOption(id=o.id, label=o.label) for o in task.options]
+                    if isinstance(task, ChoiceTask)
+                    else [],
+                )
+                for task in scenario.analyst_tasks
+            ],
+        )
+
+
+def _summary_fields(scenario: Scenario) -> dict[str, Any]:
+    names = ScenarioSummary.model_fields.keys() - {"requires_wazuh"}
+    return {name: getattr(scenario, name) for name in names} | {
+        "requires_wazuh": scenario.telemetry_mode != "synthetic"
+    }
+
+
+class ScenarioProblemOutput(BaseModel):
+    location: str
+    message: str
+
+
+class RejectedScenario(BaseModel):
+    file: str
+    problems: list[ScenarioProblemOutput]
+
+
+class ScenarioList(BaseModel):
+    items: list[ScenarioSummary]
+    rejected: list[RejectedScenario]
+
+
+class ScenarioValidationInput(BaseModel):
+    content: str = Field(min_length=1, max_length=500_000)
+
+
+class ScenarioValidationOutput(BaseModel):
+    valid: bool
+    problems: list[ScenarioProblemOutput]

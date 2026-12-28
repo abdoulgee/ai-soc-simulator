@@ -1,0 +1,64 @@
+# Writing scenarios
+
+A scenario is one YAML file in `backend/app/scenarios`. The file name must match the scenario ID, for
+example `ssh-login-attempts.yaml`. Files are loaded when the application starts. A file with mistakes
+is left out and listed on the Scenarios page; the others still work.
+
+Start from an existing file:
+
+| File | Shows |
+| --- | --- |
+| `ssh-login-attempts.yaml` | Native activity, detected by Wazuh |
+| `unexpected-file-changes.yaml` | Native activity with automatic cleanup |
+| `stolen-account.yaml` | Synthetic records only, no Wazuh needed |
+
+## Fields
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `version` | Lower-case ID with hyphens. Raise `version` whenever content or scoring changes. |
+| `name`, `summary`, `description` | Shown in the library. Do not reveal the answer. |
+| `category` | `authentication`, `privilege_escalation`, `file_integrity`, `process` or `network` |
+| `difficulty`, `estimated_minutes` | `beginner`, `intermediate` or `advanced` |
+| `objectives` | What the analyst learns |
+| `telemetry_mode` | `native`, `synthetic` or `mixed` |
+| `risk_level` | `none` (synthetic only), `low` or `medium`. High-risk scenarios are not supported. |
+| `safety_notes` | Everything that happens on the user's computer, in plain language. Being honest here matters more than keeping the scenario a surprise. |
+| `target_requirements` | The only target is `local_endpoint`. `setup` lists what the user must prepare. |
+| `required_wazuh_sources` | Log sources that Wazuh must collect |
+| `allowed_action_ids` | Registered actions that may run. Never commands. |
+| `execution_limits` | `maximum_duration_seconds` (60 to 3600) and `maximum_actions` (0 to 50) |
+| `cleanup_policy` | `mode` is `none` or `automatic`, with a `description` |
+| `expected_evidence` | What the analyst should find: Wazuh `rule_ids`, or synthetic `event_ids` |
+| `synthetic_events` | Invented records |
+| `analyst_tasks` | Questions: `single_choice`, `multiple_choice` or `text` |
+| `evaluation_rubric` | The ground truth: `summary`, `criteria` and `penalties` |
+
+## Ground truth and scoring
+
+Each criterion is one of three types. Their points must add up to exactly 100.
+
+- `answer`: the analyst selects exactly the `correct` options.
+- `evidence`: the analyst links at least `minimum` records that match an `evidence_id`.
+- `text`: the analyst writes at least `minimum_words`. The content is not judged.
+
+Penalties subtract points for harmful wrong choices. Everything in the rubric, all rule IDs and all
+synthetic records stay hidden until an exercise needs them.
+
+## Rules
+
+- **Check every Wazuh rule ID** against the ruleset of the supported version, and record it in a
+  comment. A test lists the verified IDs; extend it only after checking.
+- **Never imitate Wazuh in synthetic records.** Their IDs start with `syn-`, and they have no rule IDs.
+- Use documentation addresses: `192.0.2.x`, `198.51.100.x` or `203.0.113.x`.
+- Unknown fields, repeated keys and YAML aliases are errors.
+
+## Check a file
+
+```bash
+cd backend
+.venv/bin/pytest tests/test_scenarios.py
+```
+
+`POST /api/v1/scenarios/validate` with `{"content": "<file content>"}` returns all mistakes without
+storing anything.

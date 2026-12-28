@@ -11,6 +11,8 @@ import type {
   ConnectionInput,
   ConnectionKind,
   Health,
+  ScenarioDetail,
+  ScenarioList,
   Severity,
 } from "@/types/api";
 
@@ -71,6 +73,33 @@ export function makeAlert(number: number, severity: Severity, level: number): Al
   };
 }
 
+export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDetail {
+  return {
+    id: "ssh",
+    version: 1,
+    name: "SSH test scenario",
+    summary: "A summary.",
+    category: "authentication",
+    difficulty: "beginner",
+    estimated_minutes: 20,
+    telemetry_mode: "native",
+    risk_level: "low",
+    objectives: ["Read alerts"],
+    requires_wazuh: true,
+    description: "A description.",
+    setup: ["The SSH server is running."],
+    required_wazuh_sources: ["SSH log entries"],
+    allowed_action_ids: ["linux.test_action"],
+    maximum_duration_seconds: 600,
+    maximum_actions: 12,
+    safety_notes: ["Uses invented account names."],
+    cleanup: "Nothing to clean up.",
+    expected_evidence: [{ source: "wazuh", description: "Login alerts." }],
+    tasks: [{ id: "a", type: "text", prompt: "What happened?", options: [] }],
+    ...changes,
+  };
+}
+
 interface Reply {
   status: number;
   body: unknown;
@@ -84,6 +113,8 @@ export const backend = {
   checks: { manager: NOT_CONFIGURED, indexer: NOT_CONFIGURED },
   testResult: PASSED,
   alerts: [] as AlertDetail[],
+  scenarios: [] as ScenarioDetail[],
+  rejectedScenarios: [] as ScenarioList["rejected"],
   /** Replies that replace the normal one, by "METHOD /path" prefix. */
   overrides: {} as Record<string, Reply>,
   requests: [] as { method: string; path: string; query: URLSearchParams; body: unknown }[],
@@ -97,6 +128,8 @@ export function resetBackend() {
     checks: { manager: NOT_CONFIGURED, indexer: NOT_CONFIGURED },
     testResult: PASSED,
     alerts: [],
+    scenarios: [],
+    rejectedScenarios: [],
     overrides: {},
     requests: [],
   });
@@ -184,6 +217,15 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
         critical: count("critical"),
       },
     });
+  }
+  if (path === "/scenarios") {
+    return ok({ items: backend.scenarios, rejected: backend.rejectedScenarios });
+  }
+  if (path.startsWith("/scenarios/")) {
+    const scenario = backend.scenarios.find((item) => path === `/scenarios/${item.id}`);
+    if (scenario) return ok(scenario);
+    const error = { code: "not_found", message: "Missing.", request_id: "r", details: [] };
+    return { status: 404, body: { error } };
   }
   const alert = backend.alerts.find((a) => path.endsWith(`/${a.document_id}`));
   if (alert) return ok(alert);
