@@ -1,0 +1,100 @@
+# AI SOC Simulator
+
+An open-source, local-first AI-powered Security Operations Center (SOC) training simulator.
+
+## What It Is
+
+AI SOC Simulator is a standalone desktop application that allows cybersecurity learners and SOC analysts to practise detecting, investigating, and responding to simulated cyber threats.
+
+The application connects to an independently installed Wazuh deployment. AI-powered attacker agents execute controlled security scenarios against an authorised local Linux environment. Wazuh collects endpoint telemetry and generates alerts. The user investigates those alerts through the simulator's SOC dashboard.
+
+After the exercise, the system compares the analyst's investigation with the scenario's predefined ground truth and generates an objective performance report.
+
+## Core Concept
+
+1. The user connects an existing Wazuh installation.
+2. The user selects a security scenario.
+3. AI agents plan and execute controlled attack simulations.
+4. Wazuh collects relevant telemetry and generates alerts.
+5. The user investigates the alerts as a SOC analyst.
+6. The simulator evaluates the investigation against the scenario's ground truth.
+7. The user receives a score, feedback, and recommendations.
+
+## Key Principles
+
+- Standalone application.
+- Local-first architecture.
+- No Docker requirement.
+- No mandatory virtual machines.
+- No automatic Wazuh installation or management.
+- Existing Wazuh installation is connected by the user.
+- AI agents operate through restricted, predefined actions.
+- No unrestricted AI terminal or shell access.
+- Native endpoint telemetry and synthetic telemetry are clearly separated.
+- Evaluation is based on actual scenario ground truth.
+- Safe, authorised, and controlled simulations only.
+
+## Technology Stack
+
+### Backend
+- Python
+- FastAPI
+- SQLAlchemy
+- SQLite
+- Pydantic
+- WebSockets
+- Async task execution
+
+### Frontend
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- A consistent component system
+- Recharts for data visualisation
+
+### Integrations
+- Wazuh Manager API
+- Wazuh Indexer API
+- AI provider APIs through provider adapters
+
+## Project Status
+
+Early development. Phase 1 (project foundation) of `IMPLEMENTATION_ROADMAP.md` is complete: the backend, database, application layout and status screen work. Wazuh connections, scenarios, exercises and scoring are **not implemented yet**, and the application says so in those sections.
+
+## Getting Started
+
+Requirements: Linux, Python 3.12 or newer, and Node.js 22 or newer.
+
+```bash
+scripts/setup.sh    # install dependencies and build the frontend
+scripts/start.sh    # run the application
+```
+
+Then open http://127.0.0.1:8420. For development with live reload, run `scripts/dev.sh` and open http://127.0.0.1:5173.
+
+See `docs/setup.md` for configuration and troubleshooting.
+
+## Documentation
+
+- `PROJECT_OVERVIEW.md` — Product vision and project explanation.
+- `PRD.md` — Product requirements and functional specifications.
+- `TECHNICAL_ARCHITECTURE.md` — System architecture and implementation details.
+- `DESIGN_SPECIFICATION.md` — UI/UX and visual design requirements.
+- `IMPLEMENTATION_ROADMAP.md` — Development phases and milestones.
+- `CLAUDE.md` — Instructions for Claude Code.
+- `docs/setup.md` — Setup, configuration and troubleshooting.
+- `docs/architecture.md` — What is built so far, and the decisions behind it.
+- `docs/api.md` — Implemented API endpoints.
+- `CONTRIBUTING.md` — Development workflow.
+- `CHANGELOG.md` — Release history.
+
+## Development Philosophy
+
+Build a working product incrementally. Prioritise a reliable Wazuh connection, controlled simulation execution, accurate alert correlation, and meaningful analyst evaluation before adding advanced AI capabilities.
+
+Do not build a mock dashboard that only displays invented alerts. The application must distinguish real Wazuh evidence from synthetic training data.
+
+## Licence
+
+Apache License 2.0. See `LICENSE`.

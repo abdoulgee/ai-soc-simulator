@@ -1,0 +1,40 @@
+import { Link, type RouteObject } from "react-router";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { NotBuiltYet } from "@/components/common/NotBuiltYet";
+import { PageHeader } from "@/components/common/PageHeader";
+import { NAV_ITEMS } from "@/components/navigation/nav-items";
+import { OverviewPage } from "@/features/overview/OverviewPage";
+import { SettingsPage } from "@/features/settings/SettingsPage";
+
+const NOT_FOUND = (
+  <>
+    <PageHeader title="Page not found" />
+    <p className="p-6">
+      <Link to="/" className="underline underline-offset-2">
+        Go to Overview
+      </Link>
+    </p>
+  </>
+);
+
+const CRASHED = (
+  <div role="alert" className="p-6">
+    <h1 className="text-lg font-semibold">This page stopped working</h1>
+    <p className="mt-1 text-muted">Reload the page. Details are in the browser console.</p>
+  </div>
+);
+
+export const routes: RouteObject[] = [
+  {
+    element: <AppLayout />,
+    errorElement: CRASHED,
+    children: [
+      { path: "/", element: <OverviewPage />, errorElement: CRASHED },
+      { path: "/settings", element: <SettingsPage />, errorElement: CRASHED },
+      ...NAV_ITEMS.flatMap(({ path, label, planned }) =>
+        planned ? [{ path, element: <NotBuiltYet title={label} {...planned} /> }] : [],
+      ),
+      { path: "*", element: NOT_FOUND },
+    ],
+  },
+];
