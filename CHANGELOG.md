@@ -32,3 +32,17 @@
 - Reports of submitted investigations, with search, printing, and downloads as Markdown or JSON.
 - Performance view with the score history, points by category and scores by scenario.
 - The exercise history has no limit any more, can be filtered, and appears on each scenario's page.
+
+### Fixed
+
+- `scripts/setup.sh` failed on a new copy of the repository, because the npm lock file was incomplete.
+- Starting the application twice cancelled the running exercise of the first copy and removed its
+  files. A second copy with the same data directory is now refused.
+- A full disk or a database error while stopping could leave an exercise "Running" with no way to close
+  it, and closing the application at that moment could skip the cleanup.
+- One file that could not be removed prevented the cleanup of the others.
+- A Wazuh server that answered very slowly could keep a request open without limit.
+- Two passwords saved at the same moment could overwrite each other when no desktop keyring was used.
+- The database was readable for other users when the data directory already existed with open
+  permissions.
+- Database errors are explained instead of reported as unexpected errors.

@@ -307,3 +307,25 @@ def test_auto_store_falls_back_to_a_file(
     monkeypatch.setattr(keyring, "get_keyring", NoKeyring)
     automatic = settings.model_copy(update={"secret_store": "auto"})
     assert create_secret_store(automatic).kind == "file"
+
+
+@pytest.mark.parametrize(
+    ("version", "code"),
+    [
+        ("4.3.0", None),
+        ("v4.9.2", None),
+        ("4.14.12-rc1", None),
+        ("3.13.6", "unsupported_version"),
+        ("5.0.0-beta1", "unsupported_version"),
+        ("40.1.0", "unsupported_version"),
+        ("", "invalid_response"),
+        (None, "invalid_response"),
+        (4, "invalid_response"),
+    ],
+)
+def test_version_support(
+    client: TestClient, fake: FakeWazuh, certificates: Certificates, version: Any, code: str | None
+) -> None:
+    fake.version = version
+    save(client, "manager", details(fake.port, certificates))
+    assert check(client, "manager")["error_code"] == code

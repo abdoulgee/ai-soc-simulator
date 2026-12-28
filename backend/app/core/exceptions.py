@@ -6,6 +6,7 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException
 
 from app.schemas.errors import ErrorBody, ErrorDetail, ErrorResponse
@@ -68,6 +69,17 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _database_error(request: Request, exc: Exception) -> JSONResponse:
+    request_id = _request_id(request)
+    logger.error("Database error", exc_info=exc, extra={"request_id": request_id})
+    return error_response(
+        503,
+        "database_error",
+        "The database could not be read or changed. Check that the disk is not full, then retry.",
+        request_id,
+    )
+
+
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     request_id = _request_id(request)
     logger.error("Unhandled error", exc_info=exc, extra={"request_id": request_id})
@@ -80,4 +92,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
+    app.add_exception_handler(OperationalError, _database_error)
     app.add_exception_handler(Exception, _unexpected_error)

@@ -11,7 +11,8 @@ backend/
     main.py            application factory, startup and shutdown
     __main__.py        command-line entry point
     api/               routes and dependencies
-    core/              settings, logging, errors, security middleware, frontend serving
+    core/              settings, logging, errors, security middleware, frontend serving,
+                       instance lock
     database/          engine, models, migrations, repositories
     engine/            scenarios, action catalogue, safety controller, executor, orchestrator,
                        alert correlation
@@ -124,6 +125,24 @@ replaced, and that alerts arriving late are stored without changing the score.
 Answers, notes and alert texts are untrusted. The Markdown export escapes all of it, so a link, image
 or HTML in a log line stays plain text. The performance view is calculated in the browser from the
 report list and shows only stored results.
+
+## Failures
+
+- **One copy for each data directory.** `core/instance.py` holds a file lock from before the
+  migrations until after the shutdown. Without it, a second start would treat a running exercise as
+  the remains of a crash, cancel it and delete its files. The system releases the lock after a crash.
+- **Stopping does not depend on the database.** If the stop cannot be stored, the action is cancelled
+  and cleaned up all the same. An exercise whose end could not be stored can be closed with Stop, but
+  not while another one runs, because both may use the same file names.
+- **Cleanup continues after an error** and names everything that is left.
+- **Requests to Wazuh have a total time limit**, because the read timeout starts again with every
+  part of a slow reply.
+- **The database file is private** (mode 0600), also when the data directory is not. Database errors
+  in the log do not repeat stored values.
+
+`tests/test_failures.py` causes these failures, `tests/test_process.py` kills and restarts the real
+application, and `tests/test_hardening.py` checks rules for the whole code base: no shell or `eval`,
+one place that starts a program, a trusted origin for every change, and no crash on hostile input.
 
 ## Decisions
 

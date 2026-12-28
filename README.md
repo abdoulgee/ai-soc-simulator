@@ -71,6 +71,7 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 7, evaluation:** complete. A submitted investigation gets a score out of 100 by fixed rules, with correct and missed findings, an explanation and advice.
 - **Phase 8, optional AI:** implemented for local models and for Claude. AI can vary an exercise within fixed rules and explain a result, but never run commands or change a score. Tested with a stand-in, **not yet with a real model**. See `docs/ai.md`.
 - **Phase 9, reports and history:** complete. Every submitted investigation has a report that can be printed or downloaded as Markdown or JSON, and the performance view shows how your scores develop.
+- **Phase 10, testing and hardening:** complete. Failures of the disk, the database and remote servers are tested, and so is the real application process. What still needs real systems is listed in `docs/release-checklist.md`.
 
 ## Getting Started
 
@@ -99,6 +100,7 @@ See `docs/wazuh.md` for which Wazuh version to install and how to connect it, an
 - `docs/scenarios.md` — Writing scenarios.
 - `docs/architecture.md` — What is built so far, and the decisions behind it.
 - `docs/api.md` — Implemented API endpoints.
+- `docs/release-checklist.md` — What to verify before a release.
 - `CONTRIBUTING.md` — Development workflow.
 - `CHANGELOG.md` — Release history.
 
