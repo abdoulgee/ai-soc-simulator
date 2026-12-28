@@ -124,11 +124,7 @@ export type Difficulty = "beginner" | "intermediate" | "advanced";
 export type TelemetryMode = "native" | "synthetic" | "mixed";
 export type RiskLevel = "none" | "low" | "medium";
 export type ScenarioCategory =
-  | "authentication"
-  | "privilege_escalation"
-  | "file_integrity"
-  | "process"
-  | "network";
+  "authentication" | "privilege_escalation" | "file_integrity" | "process" | "network";
 
 export interface ScenarioSummary {
   id: string;
@@ -155,7 +151,7 @@ export interface ScenarioDetail extends ScenarioSummary {
   description: string;
   setup: string[];
   required_wazuh_sources: string[];
-  allowed_action_ids: string[];
+  permitted_actions: { id: string; description: string }[];
   maximum_duration_seconds: number;
   maximum_actions: number;
   safety_notes: string[];
@@ -166,5 +162,65 @@ export interface ScenarioDetail extends ScenarioSummary {
 
 export interface ScenarioList {
   items: ScenarioSummary[];
-  rejected: { file: string; problems: { location: string; message: string }[] }[];
+  rejected: {
+    file: string;
+    problems: { location: string; message: string }[];
+  }[];
+}
+
+export type ExerciseStatus =
+  "ready" | "running" | "paused" | "stopping" | "completed" | "failed" | "cancelled";
+export type ActionStatus =
+  | "proposed"
+  | "awaiting_approval"
+  | "approved"
+  | "running"
+  | "completed"
+  | "rejected"
+  | "failed"
+  | "cancelled";
+export type ApprovalMode = "automatic" | "manual";
+export type ExerciseCommand = "pause" | "resume" | "stop";
+
+export interface ExerciseSummary {
+  id: string;
+  scenario_id: string;
+  scenario_name: string;
+  status: ExerciseStatus;
+  created_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+  end_message: string | null;
+}
+
+export interface SimulationAction {
+  id: number;
+  sequence: number;
+  action_id: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  status: ActionStatus;
+  message: string | null;
+  proposed_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+}
+
+export interface SyntheticRecord {
+  origin: "synthetic";
+  id: string;
+  timestamp: string;
+  severity: Severity;
+  title: string;
+  host: string;
+  log: string;
+}
+
+export interface ExerciseDetail extends ExerciseSummary {
+  description: string;
+  telemetry_mode: TelemetryMode;
+  approval_mode: ApprovalMode;
+  planned_actions: number;
+  actions: SimulationAction[];
+  synthetic_records: SyntheticRecord[];
 }

@@ -7,13 +7,23 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from app.core.config import Settings
+from app.engine.actions import create_catalogue
 from app.engine.scenario_registry import BUILT_IN_DIRECTORY, ScenarioRegistry
 from app.engine.scenario_schema import SyntheticEvidence, WazuhEvidence
-from app.engine.scenario_validator import MAX_FILE_BYTES, ScenarioInvalid, parse_scenario
+from app.engine.scenario_validator import (
+    MAX_FILE_BYTES,
+    ScenarioInvalid,
+    load_scenario,
+    parse_scenario,
+)
 
 URL = "/api/v1/scenarios"
 NATIVE, SYNTHETIC = "ssh-login-attempts", "stolen-account"
 IDS = {NATIVE, SYNTHETIC, "unexpected-file-changes"}
+
+CATALOGUE = create_catalogue(Settings(data_dir=Path("/nonexistent")))
+REGISTRY = ScenarioRegistry(CATALOGUE)
 
 
 def load(scenario_id: str) -> dict[str, Any]:
@@ -25,7 +35,7 @@ def load(scenario_id: str) -> dict[str, Any]:
 def problems(data: Any) -> str:
     content = data if isinstance(data, str) else yaml.dump(data, Dumper=PlainDumper)
     with pytest.raises(ScenarioInvalid) as error:
-        parse_scenario(content)
+        load_scenario(content, CATALOGUE)
     return "\n".join(f"{p.location}: {p.message}" for p in error.value.problems)
 
 
@@ -35,9 +45,8 @@ class PlainDumper(yaml.SafeDumper):
 
 
 def test_all_built_in_scenarios_are_valid() -> None:
-    registry = ScenarioRegistry()
-    assert registry.rejected == []
-    assert {scenario.id for scenario in registry.all()} == IDS
+    assert REGISTRY.rejected == []
+    assert {scenario.id for scenario in REGISTRY.all()} == IDS
 
 
 def test_wazuh_rule_ids_match_the_verified_ruleset() -> None:
@@ -45,7 +54,7 @@ def test_wazuh_rule_ids_match_the_verified_ruleset() -> None:
     verified = {"5710", "5712", "550", "553", "554"}
     used = {
         rule_id
-        for scenario in ScenarioRegistry().all()
+        for scenario in REGISTRY.all()
         for item in scenario.expected_evidence
         if isinstance(item, WazuhEvidence)
         for rule_id in item.rule_ids
@@ -56,7 +65,7 @@ def test_wazuh_rule_ids_match_the_verified_ruleset() -> None:
 def test_synthetic_records_use_documentation_addresses_only() -> None:
     import re
 
-    for scenario in ScenarioRegistry().all():
+    for scenario in REGISTRY.all():
         for event in scenario.synthetic_events:
             for address in re.findall(r"\d+\.\d+\.\d+\.\d+", event.log):
                 assert address.startswith(("192.0.2.", "198.51.100.", "203.0.113."))
@@ -85,6 +94,15 @@ Change = Callable[[dict[str, Any]], object]
          "cannot contain synthetic_events"),
         (NATIVE, lambda s: s.update(telemetry_mode="mixed"), "synthetic_events is required"),
         (SYNTHETIC, lambda s: s.update(allowed_action_ids=["linux.x"]), "cannot have actions"),
+        (NATIVE, lambda s: s.pop("action_plan"), "action_plan is required"),
+        (NATIVE, lambda s: s["execution_limits"].update(maximum_actions=9), "more steps than"),
+        (NATIVE, lambda s: s["execution_limits"].update(maximum_duration_seconds=60), "do not fit"),
+        (NATIVE, lambda s: s["action_plan"][0].update(action_id="linux.other"),
+         "linux.other, which is not in allowed_action_ids"),
+        (NATIVE, lambda s: s.update(allowed_action_ids=["linux.ssh_invalid_user_login", "linux.x"]),
+         "linux.x is not a registered action"),
+        (NATIVE, lambda s: s["action_plan"][2].update(parameters={"username": "root"}),
+         "action_plan.2: The parameters are not allowed"),
         (SYNTHETIC, lambda s: s.update(risk_level="low"), "needs risk_level none"),
         (SYNTHETIC, lambda s: s["synthetic_events"][0].update(id="alert-1"), "events.0.id"),
         (SYNTHETIC, lambda s: s["synthetic_events"][0].update(rule_id="5710"), "Extra inputs"),
@@ -153,7 +171,7 @@ def test_registry_reports_broken_files_and_keeps_the_rest(tmp_path: Path) -> Non
     (tmp_path / "broken.yaml").write_text("id: broken")
     (tmp_path / "binary.yaml").write_bytes(b"\xff\xfe\x00")
     (tmp_path / "notes.txt").write_text("ignored")
-    registry = ScenarioRegistry(tmp_path)
+    registry = ScenarioRegistry(CATALOGUE, tmp_path)
     assert [scenario.id for scenario in registry.all()] == [NATIVE]
     assert [item.file for item in registry.rejected] == [
         "binary.yaml", "broken.yaml", "other-name.yaml",
@@ -174,7 +192,7 @@ def test_list_is_ordered_by_difficulty(client: TestClient) -> None:
 
 @pytest.mark.parametrize("scenario_id", sorted(IDS))
 def test_api_never_reveals_the_ground_truth(client: TestClient, scenario_id: str) -> None:
-    scenario = ScenarioRegistry().get(scenario_id)
+    scenario = REGISTRY.get(scenario_id)
     assert scenario is not None
     responses = client.get(URL).text + client.get(f"{URL}/{scenario_id}").text
     rubric = scenario.evaluation_rubric
@@ -182,7 +200,17 @@ def test_api_never_reveals_the_ground_truth(client: TestClient, scenario_id: str
     secrets += [text for c in rubric.criteria for text in (c.explanation, f'"{c.id}"')]
     secrets += [penalty.reason for penalty in rubric.penalties]
     secrets += [event.log for event in scenario.synthetic_events]
-    secrets += ["rubric", "criteria", "correct", "rule_ids", "event_ids", "points", "syn-"]
+    secrets += [
+        "rubric",
+        "criteria",
+        "correct",
+        "action_plan",
+        "training-admin",
+        "rule_ids",
+        "event_ids",
+        "points",
+        "syn-",
+    ]
     for item in scenario.expected_evidence:
         if isinstance(item, WazuhEvidence):
             secrets += [f'"{rule_id}"' for rule_id in item.rule_ids]
@@ -192,7 +220,7 @@ def test_api_never_reveals_the_ground_truth(client: TestClient, scenario_id: str
 
 def test_detail(client: TestClient) -> None:
     body = client.get(f"{URL}/{NATIVE}").json()
-    assert body["allowed_action_ids"] == ["linux.ssh_invalid_user_login"]
+    assert [a["id"] for a in body["permitted_actions"]] == ["linux.ssh_invalid_user_login"]
     assert body["maximum_actions"] == 12
     assert len(body["setup"]) == 2
     assert body["tasks"][0]["options"][1] == {

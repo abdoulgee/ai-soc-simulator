@@ -1,16 +1,25 @@
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/common/Button";
 
 interface Props {
   title: string;
-  message: string;
+  message: ReactNode;
   confirmLabel: string;
+  /** Off for a choice that destroys nothing. */
+  destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /** A modal confirmation. The native dialog element traps focus and closes on Escape. */
-export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  destructive = true,
+  onConfirm,
+  onCancel,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
 
@@ -34,14 +43,14 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
       <h2 id={`${id}-title`} className="text-base font-semibold">
         {title}
       </h2>
-      <p id={`${id}-message`} className="mt-2 text-muted">
+      <div id={`${id}-message`} className="mt-2 text-muted">
         {message}
-      </p>
+      </div>
       <div className="mt-5 flex justify-end gap-2">
         <Button autoFocus onClick={onCancel}>
           Cancel
         </Button>
-        <Button onClick={onConfirm} className="border-critical hover:border-critical">
+        <Button onClick={onConfirm} danger={destructive}>
           {confirmLabel}
         </Button>
       </div>

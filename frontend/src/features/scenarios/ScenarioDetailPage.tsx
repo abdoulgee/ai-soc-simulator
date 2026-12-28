@@ -5,6 +5,7 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
+import { StartExercise } from "@/features/exercises/StartExercise";
 import {
   CATEGORIES,
   DIFFICULTIES,
@@ -84,12 +85,7 @@ function Details({ scenario }: { scenario: ScenarioDetail }) {
       </div>
 
       <div className="space-y-6">
-        <div className="rounded border border-line bg-card p-4">
-          <p className="font-medium">This exercise cannot be started yet.</p>
-          <p className="mt-1 text-muted">
-            Running exercises is planned for phase 4 of the roadmap.
-          </p>
-        </div>
+        <StartExercise scenario={scenario} />
         <Panel title="Overview">
           <DefinitionList
             items={[
@@ -111,16 +107,24 @@ function Details({ scenario }: { scenario: ScenarioDetail }) {
                       term: "Limits",
                       value: `${scenario.maximum_actions} actions, ${Math.round(scenario.maximum_duration_seconds / 60)} minutes`,
                     },
-                    {
-                      term: "Permitted actions",
-                      value: scenario.allowed_action_ids.join(", "),
-                      mono: true,
-                    },
                   ]
                 : []),
               { term: "Cleanup", value: scenario.cleanup },
             ]}
           />
+          {runsActions && (
+            <div className="border-t border-line px-4 pt-3">
+              <h3 className="text-muted">Permitted actions</h3>
+              <ul className="space-y-2 py-2">
+                {scenario.permitted_actions.map((action) => (
+                  <li key={action.id}>
+                    {action.description}
+                    <span className="block font-mono text-xs text-muted">{action.id}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="border-t border-line">
             <List items={scenario.safety_notes} />
           </div>

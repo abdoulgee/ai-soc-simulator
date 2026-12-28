@@ -20,7 +20,9 @@ telemetry_mode: native
 risk_level: low
 safety_notes:
   - The exercise makes a small number of failed SSH logins from this computer to itself.
-  - It uses only invented account names. Your own account and password are never used.
+  - >-
+    The account names are invented and start with "training-". No password or key is sent, and your
+    own account is never used.
   - Security tools that block repeated failed logins, such as Fail2ban, may briefly block local SSH.
 target_requirements:
   target: local_endpoint
@@ -31,6 +33,39 @@ required_wazuh_sources:
   - SSH server log entries. On Fedora these are in the systemd journal.
 allowed_action_ids:
   - linux.ssh_invalid_user_login
+# OpenSSH 9.8 and later adds a 5 second penalty per failed login and blocks the source at 15
+# seconds. Eight seconds between attempts stay below that and within Wazuh's 120 second window.
+action_plan:
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-admin }
+    delay_seconds: 3
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-oracle }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-backup }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-postgres }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-jenkins }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-ubuntu }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-test }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-deploy }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-support }
+    delay_seconds: 8
+  - action_id: linux.ssh_invalid_user_login
+    parameters: { username: training-guest }
+    delay_seconds: 8
 execution_limits:
   maximum_duration_seconds: 600
   maximum_actions: 12

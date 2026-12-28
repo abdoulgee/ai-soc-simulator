@@ -27,12 +27,28 @@ Start from an existing file:
 | `target_requirements` | The only target is `local_endpoint`. `setup` lists what the user must prepare. |
 | `required_wazuh_sources` | Log sources that Wazuh must collect |
 | `allowed_action_ids` | Registered actions that may run. Never commands. |
+| `action_plan` | The actions to run, in order. Each has an `action_id`, its `parameters` and `delay_seconds` to wait first. Part of the hidden ground truth. |
 | `execution_limits` | `maximum_duration_seconds` (60 to 3600) and `maximum_actions` (0 to 50) |
 | `cleanup_policy` | `mode` is `none` or `automatic`, with a `description` |
 | `expected_evidence` | What the analyst should find: Wazuh `rule_ids`, or synthetic `event_ids` |
 | `synthetic_events` | Invented records |
 | `analyst_tasks` | Questions: `single_choice`, `multiple_choice` or `text` |
 | `evaluation_rubric` | The ground truth: `summary`, `criteria` and `penalties` |
+
+## Actions
+
+| Action | Parameters | Effect |
+| --- | --- | --- |
+| `linux.ssh_invalid_user_login` | `username`, starting with `training-` | One SSH login to 127.0.0.1 that fails. No password or key is sent. |
+| `linux.training_file_create` | `name` | Creates `training-<name>.txt` in the training directory |
+| `linux.training_file_modify` | `name` | Changes that file |
+| `linux.training_file_delete` | `name` | Deletes that file |
+
+A plan that uses an unknown or unlisted action, wrong parameters or more actions than allowed is
+rejected when the file is loaded. A new action needs a reviewed handler in
+`backend/app/engine/actions`; a scenario file cannot add one.
+
+OpenSSH slows down clients that fail repeatedly. Leave at least 8 seconds between login attempts.
 
 ## Ground truth and scoring
 

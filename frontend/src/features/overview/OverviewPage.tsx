@@ -3,6 +3,7 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
+import { RecentExercises } from "@/features/exercises/RecentExercises";
 import { type StatusView, useSystemStatus } from "@/features/system/queries";
 import type { ConnectionCheck } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
@@ -126,6 +127,7 @@ export function OverviewPage() {
             </tbody>
           </table>
         </Panel>
+        <RecentExercises />
       </div>
     </>
   );

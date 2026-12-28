@@ -1,6 +1,7 @@
 import type {
   AlertDetail,
   AlertPage,
+  ApprovalMode,
   Connection,
   ConnectionCheck,
   ConnectionInput,
@@ -8,6 +9,9 @@ import type {
   Connections,
   ErrorBody,
   ErrorDetail,
+  ExerciseCommand,
+  ExerciseDetail,
+  ExerciseSummary,
   Health,
   ScenarioDetail,
   ScenarioList,
@@ -18,6 +22,8 @@ const BASE_PATH = "/api/v1";
 const TIMEOUT_MS = 10_000;
 // The backend waits for Wazuh and reports its own, more precise, timeouts first.
 const WAZUH_TIMEOUT_MS = 90_000;
+// Stopping waits for the current action to end and for the cleanup.
+const STOP_TIMEOUT_MS = 30_000;
 
 interface RequestOptions {
   method?: "GET" | "PUT" | "POST" | "DELETE";
@@ -83,13 +89,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   const error = readErrorBody(body);
   if (error) {
-    throw new ApiError(
-      error.message,
-      error.code,
-      response.status,
-      error.request_id,
-      error.details,
-    );
+    throw new ApiError(error.message, error.code, response.status, error.request_id, error.details);
   }
   // The backend always answers in JSON. Anything else comes from a proxy in front of it.
   if (response.status >= 500) {
@@ -132,4 +132,28 @@ export const api = {
   scenarios: (signal?: AbortSignal) => request<ScenarioList>("/scenarios", { signal }),
   scenario: (id: string, signal?: AbortSignal) =>
     request<ScenarioDetail>(`/scenarios/${encodeURIComponent(id)}`, { signal }),
+
+  exercises: (signal?: AbortSignal) => request<ExerciseSummary[]>("/exercises", { signal }),
+  exercise: (id: string, signal?: AbortSignal) =>
+    request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}`, { signal }),
+  createExercise: (scenarioId: string, approvalMode: ApprovalMode) =>
+    request<ExerciseDetail>("/exercises", {
+      method: "POST",
+      body: { scenario_id: scenarioId, approval_mode: approvalMode },
+    }),
+  startExercise: (id: string, confirmLocalActivity: boolean) =>
+    request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}/start`, {
+      method: "POST",
+      body: { confirm_local_activity: confirmLocalActivity },
+    }),
+  controlExercise: (id: string, command: ExerciseCommand) =>
+    request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}/${command}`, {
+      method: "POST",
+      timeoutMs: STOP_TIMEOUT_MS,
+    }),
+  decideAction: (id: string, actionId: number, decision: "approve" | "reject") =>
+    request<ExerciseDetail>(
+      `/exercises/${encodeURIComponent(id)}/actions/${actionId}/${decision}`,
+      { method: "POST" },
+    ),
 };

@@ -8,6 +8,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, Field
 
+from app.engine.action_catalog import ActionCatalogue
 from app.engine.scenario_schema import (
     Category,
     ChoiceTask,
@@ -53,11 +54,16 @@ class TaskOutput(BaseModel):
     options: list[TaskOption]
 
 
+class PermittedAction(BaseModel):
+    id: str
+    description: str
+
+
 class ScenarioDetail(ScenarioSummary):
     description: str
     setup: list[str]
     required_wazuh_sources: list[str]
-    allowed_action_ids: list[str]
+    permitted_actions: list[PermittedAction]
     maximum_duration_seconds: int
     maximum_actions: int
     safety_notes: list[str]
@@ -66,14 +72,20 @@ class ScenarioDetail(ScenarioSummary):
     tasks: list[TaskOutput]
 
     @classmethod
-    def from_scenario(cls, scenario: Scenario) -> Self:
+    def from_scenario(  # type: ignore[override]
+        cls, scenario: Scenario, catalogue: ActionCatalogue
+    ) -> Self:
         target = scenario.target_requirements
         return cls(
             **_summary_fields(scenario),
             description=scenario.description,
             setup=target.setup if target else [],
             required_wazuh_sources=scenario.required_wazuh_sources,
-            allowed_action_ids=scenario.allowed_action_ids,
+            permitted_actions=[
+                PermittedAction(id=definition.id, description=definition.description)
+                for action_id in scenario.allowed_action_ids
+                if (definition := catalogue.get(action_id)) is not None
+            ],
             maximum_duration_seconds=scenario.execution_limits.maximum_duration_seconds,
             maximum_actions=scenario.execution_limits.maximum_actions,
             safety_notes=scenario.safety_notes,
