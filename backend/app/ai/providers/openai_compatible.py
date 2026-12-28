@@ -74,7 +74,9 @@ class OpenAiCompatibleProvider:
             if reason == "length":
                 raise truncated()
             data = json.loads(message["content"])
-        except (KeyError, IndexError, TypeError, AttributeError, ValueError) as error:
+        except (
+            KeyError, IndexError, TypeError, AttributeError, ValueError, RecursionError,
+        ) as error:  # fmt: skip
             raise unusable() from error
         if not isinstance(data, dict):
             raise unusable()
@@ -121,7 +123,7 @@ class OpenAiCompatibleProvider:
             raise http_error(status)
         try:
             data = json.loads(content)
-        except ValueError as error:
+        except (ValueError, RecursionError) as error:
             raise unusable() from error
         if not isinstance(data, dict):
             raise unusable()

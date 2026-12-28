@@ -70,14 +70,17 @@ class TrainingFiles:
         return f"Deleted {name}."
 
     def cleanup(self, created: Sequence[TrainingFileParameters]) -> None:
+        left: list[str] = []
         with self._open_directory() as directory:
-            for name in {parameters.file_name for parameters in created}:
+            for name in sorted({parameters.file_name for parameters in created}):
                 try:
                     os.unlink(name, dir_fd=directory)
                 except FileNotFoundError:
                     pass
-                except OSError as error:
-                    raise ActionFailed(f"{name} could not be removed.") from error
+                except OSError:
+                    left.append(name)  # and go on with the others
+        if left:
+            raise ActionFailed(f"{', '.join(left)} could not be removed.")
 
     def _write(self, name: str, flags: int, content: str) -> None:
         with self._open_directory() as directory:

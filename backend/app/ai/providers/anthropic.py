@@ -69,7 +69,7 @@ class AnthropicProvider:
             raise unusable()
         try:
             data = json.loads(texts[-1])
-        except ValueError as error:
+        except (ValueError, RecursionError) as error:
             raise unusable() from error
         if not isinstance(data, dict):
             raise unusable()

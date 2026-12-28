@@ -38,6 +38,11 @@ Logs are JSON lines on standard error.
 
 An AI provider is optional. See `ai.md`.
 
+## Backup
+
+Stop the application, then copy the whole data directory. It contains the database, and
+`secrets.json` if there is no desktop keyring, so keep the copy private.
+
 ## Troubleshooting
 
 **"address already in use"**: another program uses the port. Find it with `ss -ltnp | grep 8420`,
@@ -51,5 +56,32 @@ application. Use that version, or point `SOCSIM_DATA_DIR` at a new directory.
 
 **Status shows "Backend unreachable"**: check that `scripts/start.sh` is still running and read its
 log output. The page reconnects by itself.
+
+**An error shows a request ID**: search for that ID in the log output to find the cause.
+
+**"The application is already running with the data directory …"**: another copy uses the same data.
+Open that one in the browser, or stop it first. Only one copy may use a data directory, because a
+second one would close the exercise that is running in the first. To run two copies, give one its
+own `SOCSIM_DATA_DIR` and `SOCSIM_PORT`.
+
+**`npm ci` reports "package.json and package-lock.json are not in sync"**: update to the current
+version of the repository and run `scripts/setup.sh` again. Older copies had an incomplete lock file.
+
+**"The database could not be read or changed"**: usually a full disk. Check it with
+`df -h ~/.local/share`, free some space and retry. If the end of an exercise could not be saved, it
+stays "Running" although nothing runs any more. Choose **Stop** to close it, or restart.
+
+**"database disk image is malformed" in the log**: the database file is damaged. Stop the
+application and move `socsim.db`, `socsim.db-wal` and `socsim.db-shm` out of the data directory
+together. The next start creates an empty database. Without a backup, the history is lost.
+
+**"The credential store could not be used"**: the desktop keyring is locked. Unlock it, for example
+with the Passwords and Keys application, and retry. With `SOCSIM_SECRET_STORE=file` this message
+means that `secrets.json` is damaged or not readable; delete it and enter the passwords again.
+
+**An exercise ended with "Cleanup was not complete"**: the message names the files that are left in
+`training-files` inside the data directory. They are harmless text files. Delete them yourself.
+
+**Problems with Wazuh or an AI provider**: see `wazuh.md` and `ai.md`.
 
 **"Invalid host header"**: open the application through `127.0.0.1` or `localhost`, not another name.

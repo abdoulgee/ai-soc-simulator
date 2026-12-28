@@ -15,6 +15,7 @@ from app.api.router import API_PREFIX, api_router
 from app.core.config import Settings
 from app.core.exceptions import register_exception_handlers
 from app.core.frontend import FrontendFiles
+from app.core.instance import single_instance
 from app.core.logging import configure_logging
 from app.core.secrets import create_secret_store
 from app.core.security import (
@@ -22,7 +23,7 @@ from app.core.security import (
     RequestContextMiddleware,
     RequestSizeLimitMiddleware,
 )
-from app.database.database import Database
+from app.database.database import Database, make_private
 from app.database.migrations import upgrade_to_head
 from app.database.models import utc_now
 from app.database.repositories.audit import AuditRepository
@@ -58,6 +59,13 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.ensure_data_dir()
+        with single_instance(settings.data_dir):
+            async with services(app):
+                yield
+
+    @asynccontextmanager
+    async def services(app: FastAPI) -> AsyncIterator[None]:
+        await run_in_threadpool(make_private, settings.database_path)
         await run_in_threadpool(upgrade_to_head, settings.database_path)
         database = Database(settings.database_path)
         secrets = create_secret_store(settings)

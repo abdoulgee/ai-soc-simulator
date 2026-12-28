@@ -2,6 +2,9 @@
 
 Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 
+Any request that needs the database can return 503 with the code `database_error`, for example when
+the disk is full.
+
 | Method and path | Purpose |
 | --- | --- |
 | `GET /health` | Application and database health. Returns 200 whenever the backend runs; read `status` (`ok` or `degraded`). |
@@ -23,7 +26,7 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `GET /exercises/{id}` | Status, simulation actions and synthetic records. Poll it while the exercise is active. |
 | `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true`, two passed Wazuh checks and an active agent on this computer. With `planned_by: "ai"`, the AI provider is asked for the plan first, which can take minutes. |
 | `POST /exercises/{id}/pause`, `/resume` | Hold and continue. A running action finishes first. |
-| `POST /exercises/{id}/stop` | Cancel the current action, clean up and end. Discards an exercise that has not started. |
+| `POST /exercises/{id}/stop` | Cancel the current action, clean up and end. Discards an exercise that has not started. Also closes one whose end could not be saved. |
 | `POST /exercises/{id}/actions/{action_id}/approve`, `/reject` | Decide on the action that is waiting. |
 | `GET /exercises/{id}/alerts` | Related Wazuh alerts found so far, with `confidence` and `reasons`. |
 | `POST /exercises/{id}/alerts/refresh` | Search the Indexer again. Alerts found earlier are kept. |
