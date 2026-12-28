@@ -138,7 +138,14 @@ def _alert(
 @asynccontextmanager
 async def _journal(arguments: tuple[str, ...]) -> AsyncIterator[AsyncIterator[_Entry]]:
     """Runs the fixed journal reader. It only reads, and gets nothing that a person or AI wrote."""
-    command = (JOURNALCTL, "--quiet", "--no-pager", "--output=json", f"--output-fields={FIELDS}")
+    command = (
+        JOURNALCTL,
+        "--quiet",
+        "--no-pager",
+        "--boot",  # a wrong clock at an earlier start could make old entries look new
+        "--output=json",
+        f"--output-fields={FIELDS}",
+    )
     try:
         process = await asyncio.create_subprocess_exec(
             *command,

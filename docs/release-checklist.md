@@ -27,7 +27,7 @@ notes and the README must then say so.
 | Item | Last verified |
 | --- | --- |
 | `pytest -m live` against Wazuh 4.14 (see `wazuh.md`) | never |
-| "Suspicious SSH logins" with the real SSH server and local telemetry | never |
+| "Suspicious SSH logins" with the real SSH server and local telemetry | 2026-12-28, Fedora 43, OpenSSH 10.0 |
 | "Suspicious SSH logins" with the real SSH server and a Wazuh agent | never |
 | "Unexpected file changes" with a real Wazuh agent | never |
 | Related alerts have the right confidence with real alerts | never |

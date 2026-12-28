@@ -230,7 +230,7 @@ two places that start a fixed program, a trusted origin for every change, and no
 
 - Phase 2: run `tests/live` against a real Wazuh 4.14 server.
 - Later: an adapter for Wazuh 5.
-- Local telemetry: run the SSH exercise against the real SSH server.
+- Local telemetry: run the SSH exercise on Debian or Ubuntu, where the service has another name.
 - Phase 4: run the native exercises against the real SSH server and a real Wazuh agent.
 - Phase 5: confirm the matching rules with real alerts from Wazuh 4.14.
 - Phase 8: try a real local model and a real Claude key. Only stand-ins were used so far.
