@@ -66,8 +66,11 @@ export interface ConnectionInput {
 
 export type Severity = "low" | "medium" | "high" | "critical";
 
+/** Who detected real activity: this application, or the user's own Wazuh. */
+export type TelemetrySource = "local" | "wazuh";
+
 export interface Alert {
-  origin: "wazuh";
+  origin: TelemetrySource;
   index: string;
   document_id: string;
   alert_id: string | null;
@@ -173,6 +176,8 @@ export interface ScenarioSummary {
   telemetry_mode: TelemetryMode;
   risk_level: RiskLevel;
   objectives: string[];
+  /** Who can detect the activity, the default first. Empty for synthetic scenarios. */
+  telemetry_sources: TelemetrySource[];
   requires_wazuh: boolean;
 }
 
@@ -185,6 +190,7 @@ export interface ScenarioTask {
 
 export interface ScenarioDetail extends ScenarioSummary {
   description: string;
+  /** Only for Wazuh, like the required sources. */
   setup: string[];
   required_wazuh_sources: string[];
   permitted_actions: { id: string; description: string }[];
@@ -193,7 +199,7 @@ export interface ScenarioDetail extends ScenarioSummary {
   supports_ai_planning: boolean;
   safety_notes: string[];
   cleanup: string;
-  expected_evidence: { source: "wazuh" | "synthetic"; description: string }[];
+  expected_evidence: { sources: EvidenceSource[]; description: string }[];
   tasks: ScenarioTask[];
 }
 
@@ -261,6 +267,8 @@ export interface SyntheticRecord {
 export interface ExerciseDetail extends ExerciseSummary {
   description: string;
   telemetry_mode: TelemetryMode;
+  /** Null for synthetic exercises. */
+  telemetry_source: TelemetrySource | null;
   approval_mode: ApprovalMode;
   planned_by: PlannedBy;
   /** The AI model's own words. */
@@ -293,7 +301,9 @@ export interface RelatedAlert {
 }
 
 export interface ExerciseAlerts {
-  agent_id: string;
+  origin: TelemetrySource;
+  /** Only with Wazuh. */
+  agent_id: string | null;
   agent_name: string | null;
   window_start: string;
   window_end: string;
@@ -304,7 +314,7 @@ export interface ExerciseAlerts {
 }
 
 export type InvestigationStatus = "none" | "draft" | "submitted";
-export type EvidenceSource = "wazuh" | "synthetic";
+export type EvidenceSource = TelemetrySource | "synthetic";
 
 export interface EvidenceLink {
   source: EvidenceSource;
@@ -402,6 +412,7 @@ export interface ReportSummary {
   category: ScenarioCategory;
   difficulty: Difficulty;
   telemetry_mode: TelemetryMode;
+  telemetry_source: TelemetrySource | null;
   started_at: string;
   submitted_at: string;
   /** From the start of the exercise to the submission. */

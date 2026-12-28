@@ -189,6 +189,7 @@ def test_list_is_ordered_by_difficulty(client: TestClient) -> None:
     assert body["rejected"] == []
     needs_wazuh = {item["id"]: item["requires_wazuh"] for item in body["items"]}
     assert needs_wazuh[NATIVE] is True
+    assert needs_wazuh["unexpected-file-changes"] is False
     assert needs_wazuh[SYNTHETIC] is False
 
 

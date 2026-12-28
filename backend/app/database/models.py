@@ -109,13 +109,15 @@ class Exercise(Base):
     )
     plan_summary: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)
-    # When the user confirmed activity on the local computer. Null for synthetic scenarios.
-    # The Wazuh agent on the local computer when the exercise started. Null for synthetic scenarios.
+    # Who detects the activity: "local" or "wazuh". Null for synthetic scenarios.
+    telemetry_source: Mapped[str | None] = mapped_column(String(20))
+    # The Wazuh agent on the local computer when the exercise started. Null without Wazuh.
     agent_id: Mapped[str | None] = mapped_column(String(20))
     agent_name: Mapped[str | None] = mapped_column(String(128))
     alerts_checked_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # False when the last search stopped at the limit before it had seen every alert.
     alerts_complete: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # When the user confirmed activity on the local computer. Null for synthetic scenarios.
     authorised_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -149,7 +151,7 @@ class SimulationAction(Base):
 
 
 class ExerciseAlert(Base):
-    """A copy of a Wazuh alert that belongs to an exercise. ``source`` is never modified."""
+    """An alert that belongs to an exercise. ``source`` is the unchanged original."""
 
     __tablename__ = "exercise_alerts"
     __table_args__ = (
@@ -158,6 +160,7 @@ class ExerciseAlert(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id", ondelete="CASCADE"))
+    origin: Mapped[str] = mapped_column(String(20), default="wazuh", server_default="wazuh")
     index_name: Mapped[str] = mapped_column(String(128))
     document_id: Mapped[str] = mapped_column(String(512))
     alert_time: Mapped[datetime] = mapped_column(UtcDateTime)

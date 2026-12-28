@@ -6,7 +6,7 @@ Status: Initial Product Specification
 
 ## 1. Product Summary
 
-AI SOC Simulator is a standalone, local-first SOC training application that connects to an independently installed Wazuh environment.
+AI SOC Simulator is a standalone, local-first SOC training application. It detects the activity of its exercises itself, and can connect to an independently installed Wazuh environment.
 
 It enables controlled adversarial simulations, real security telemetry collection, alert investigation, and objective SOC analyst evaluation.
 
@@ -15,9 +15,10 @@ It enables controlled adversarial simulations, real security telemetry collectio
 The product must:
 
 - Provide a practical SOC analyst training environment.
-- Connect to existing Wazuh deployments.
+- Detect exercise activity locally, without extra servers.
+- Connect to existing Wazuh deployments, optionally.
 - Support controlled AI-assisted attack simulations.
-- Present real Wazuh alerts for investigation.
+- Present real alerts for investigation, from local telemetry or Wazuh.
 - Support synthetic scenarios where native telemetry is unnecessary.
 - Evaluate analyst performance using scenario ground truth.
 - Work as a standalone Linux desktop application.
@@ -40,13 +41,13 @@ The product must:
 
 1. User launches the application.
 2. User completes initial setup.
-3. User enters Wazuh connection details.
-4. Application tests Manager and Indexer connectivity.
+3. Optionally, user enters Wazuh connection details.
+4. Application then tests Manager and Indexer connectivity.
 5. User selects a scenario.
 6. User reviews the scenario objectives and safety information.
 7. User starts the exercise.
 8. Simulation engine executes approved actions.
-9. Wazuh collects endpoint telemetry and generates alerts where native telemetry is used.
+9. The application or Wazuh detects the activity and generates alerts where native telemetry is used.
 10. User investigates the alerts.
 11. User submits their findings.
 12. Evaluation engine calculates the score.
@@ -188,7 +189,13 @@ The execution engine must:
 
 Native simulation actions must execute only against explicitly authorised local targets.
 
-Synthetic telemetry must be stored and displayed separately from actual Wazuh evidence.
+Synthetic telemetry must be stored and displayed separately from real evidence.
+
+Local telemetry must:
+- Only read, and only while an exercise runs.
+- Watch only what the exercise needs.
+- Report only what it observed, never what the simulation claims to have done.
+- Be labelled as local telemetry, never as Wazuh telemetry.
 
 ### 5.8 Alert Management
 
@@ -383,7 +390,7 @@ The MVP is acceptable when:
 8. Relevant alerts can be associated with an exercise.
 9. The user can investigate and submit findings.
 10. The system produces a deterministic evaluation report.
-11. Synthetic and real telemetry are clearly distinguished.
+11. Local, Wazuh and synthetic telemetry are clearly distinguished.
 12. Application shutdown safely cancels active simulation work.
 
 ## 9. Out of Scope

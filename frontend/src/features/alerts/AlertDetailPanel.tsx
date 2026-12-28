@@ -6,6 +6,7 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { JsonViewer } from "@/components/common/JsonViewer";
 import { useAlert } from "@/features/alerts/queries";
 import { SeverityBadge } from "@/features/alerts/SeverityBadge";
+import { SOURCES } from "@/features/scenarios/labels";
 import type { AlertFilters } from "@/features/alerts/useAlertFilters";
 import type { Alert, AlertDetail } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
@@ -36,7 +37,7 @@ function Details({ alert, onFilter }: { alert: AlertDetail; onFilter: Props["onF
           <DefinitionList
             items={present([
               { term: "Time", value: alert.timestamp && formatDateTime(alert.timestamp) },
-              { term: "Agent", value: describeAgent(agent) },
+              { term: alert.origin === "local" ? "Host" : "Agent", value: describeAgent(agent) },
               { term: "Agent IP", value: agent.ip, mono: true },
               { term: "Source IP", value: alert.source_ip, mono: true },
               { term: "Location", value: alert.location, mono: true },
@@ -111,7 +112,7 @@ export function AlertDetailPanel({ alert, stored, onClose, onFilter }: Props) {
           </h2>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <SeverityBadge severity={alert.severity} level={alert.rule.level} />
-            <span className="text-muted">Wazuh telemetry</span>
+            <span className="text-muted">{SOURCES[alert.origin]} telemetry</span>
           </div>
         </div>
         <button

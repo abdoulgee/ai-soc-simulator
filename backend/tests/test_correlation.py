@@ -114,7 +114,7 @@ def choose(client: TestClient, agent: str = "001") -> None:
 
 
 def run(client: TestClient, scenario: str = NATIVE) -> dict[str, Any]:
-    exercise = create(client, scenario)
+    exercise = create(client, scenario, source=None if scenario == SYNTHETIC else "wazuh")
     post(client, f"{exercise}/start", {"confirm_local_activity": True})
     return finish(client, exercise)
 

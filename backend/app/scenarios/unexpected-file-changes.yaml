@@ -2,12 +2,13 @@
 #   554 (level 5) File added to the system
 #   550 (level 7) Integrity checksum changed, T1565.001
 #   553 (level 7) File deleted, T1070.004 and T1485
+# The local rules in app/engine/local_telemetry.py describe the same three changes.
 id: unexpected-file-changes
-version: 2
+version: 3
 name: Unexpected file changes
 summary: File integrity monitoring reports activity in a watched directory. Reconstruct what happened.
 description: >-
-  Wazuh watches a directory and reports changes to its files. Several alerts arrive within a few
+  A directory on your computer is watched, and changes to its files are reported. Several alerts arrive within a few
   minutes. Put them in order, work out what was done to which file, and judge what it means.
 category: file_integrity
 difficulty: intermediate
@@ -66,14 +67,17 @@ expected_evidence:
     id: file-added
     description: An alert about a file that appears.
     rule_ids: ["554"]
+    local_rule_ids: [local-file-added]
   - source: wazuh
     id: file-modified
     description: An alert about a file whose content changes.
     rule_ids: ["550"]
+    local_rule_ids: [local-file-modified]
   - source: wazuh
     id: file-deleted
     description: An alert about a file that disappears.
     rule_ids: ["553"]
+    local_rule_ids: [local-file-deleted]
 analyst_tasks:
   - id: sequence
     type: single_choice
@@ -118,7 +122,8 @@ analyst_tasks:
 evaluation_rubric:
   summary: >-
     A process created a file in the watched directory, changed its content and then deleted it.
-    Wazuh raised rules 554, 550 and 553 for these steps. Only the training directory was affected.
+    Each step raised its own alert: file added, file modified and file deleted. Only the training
+    directory was affected.
   criteria:
     - id: rebuild-sequence
       type: answer
@@ -135,7 +140,7 @@ evaluation_rubric:
       points: 10
       evidence_id: file-added
       minimum: 1
-      explanation: Rule 554 records the new file.
+      explanation: "The alert \"file added\" records the new file. In Wazuh this is rule 554."
     - id: collect-modified
       type: evidence
       category: evidence_collection
@@ -143,7 +148,7 @@ evaluation_rubric:
       points: 10
       evidence_id: file-modified
       minimum: 1
-      explanation: Rule 550 records the changed checksum.
+      explanation: The alert about changed content records a different checksum. In Wazuh, rule 550.
     - id: collect-deleted
       type: evidence
       category: evidence_collection
@@ -151,7 +156,7 @@ evaluation_rubric:
       points: 10
       evidence_id: file-deleted
       minimum: 1
-      explanation: Rule 553 records the deletion.
+      explanation: "The alert \"file deleted\" records the deletion. In Wazuh this is rule 553."
     - id: recognise-concern
       type: answer
       category: threat_identification
@@ -167,7 +172,7 @@ evaluation_rubric:
       points: 10
       task_id: technique
       correct: [t1070-004]
-      explanation: Wazuh maps rule 553 to File Deletion, T1070.004.
+      explanation: "The rule for deleted files is mapped to File Deletion, T1070.004."
     - id: judge-scope
       type: answer
       category: impact_assessment

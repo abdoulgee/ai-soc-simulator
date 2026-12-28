@@ -8,7 +8,7 @@ import { Explanation } from "@/features/ai/AiExplanation";
 import { ActionHistory } from "@/features/exercises/ActionHistory";
 import { EvaluationDetails } from "@/features/investigations/EvaluationDetails";
 import { useReport } from "@/features/reports/queries";
-import { CATEGORIES, DIFFICULTIES, TELEMETRY_MODES } from "@/features/scenarios/labels";
+import { CATEGORIES, DIFFICULTIES, exerciseTelemetry, SOURCES } from "@/features/scenarios/labels";
 import { api, ApiError } from "@/services/api-client";
 import type { Report } from "@/types/api";
 import { formatDateTime, formatDuration } from "@/utils/format";
@@ -18,7 +18,7 @@ function details(report: Report): Definition[] {
   return [
     { term: "Category", value: CATEGORIES[report.category] },
     { term: "Difficulty", value: DIFFICULTIES[report.difficulty] },
-    { term: "Evidence comes from", value: TELEMETRY_MODES[report.telemetry_mode].label },
+    { term: "Evidence comes from", value: exerciseTelemetry(report) },
     ...(report.agent_name ? [{ term: "Wazuh agent", value: report.agent_name }] : []),
     { term: "Exercise started", value: time(report.started_at), mono: true },
     { term: "Simulation ended", value: time(report.simulation_ended_at), mono: true },
@@ -43,10 +43,7 @@ function Work({ report }: { report: Report }) {
               <li key={`${item.source}/${item.id}`} className="px-4 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <p>
-                    {item.label}{" "}
-                    <span className="text-muted">
-                      ({item.source === "wazuh" ? "Wazuh" : "Synthetic"})
-                    </span>
+                    {item.label} <span className="text-muted">({SOURCES[item.source]})</span>
                   </p>
                   {item.time && (
                     <p className="font-mono text-[13px] text-muted">{formatDateTime(item.time)}</p>
@@ -91,7 +88,7 @@ function Work({ report }: { report: Report }) {
       {report.actions.length > 0 && (
         <Panel title="What the simulation did">
           <p className="border-b border-line px-4 py-3 text-muted">
-            Recorded by this application, not by Wazuh.
+            The simulation’s own record. It is not telemetry.
             {report.planned_by === "ai" && " An AI model planned these actions."}
           </p>
           <ActionHistory actions={report.actions} />

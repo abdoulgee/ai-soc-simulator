@@ -11,12 +11,13 @@ const SYNTHETIC = makeScenario({
   estimated_minutes: 45,
   telemetry_mode: "synthetic",
   risk_level: "none",
+  telemetry_sources: [],
   requires_wazuh: false,
   setup: [],
   required_wazuh_sources: [],
   permitted_actions: [],
   maximum_actions: 0,
-  expected_evidence: [{ source: "synthetic", description: "Login records." }],
+  expected_evidence: [{ sources: ["synthetic"], description: "Login records." }],
 });
 
 beforeEach(() => {
@@ -85,6 +86,29 @@ test("a synthetic scenario is labelled and needs no Wazuh", async () => {
   expect(await screen.findByText("(Synthetic telemetry)")).toBeVisible();
   expect(screen.getByText("None. This exercise works without Wazuh.")).toBeVisible();
   expect(screen.queryByText("Permitted actions")).not.toBeInTheDocument();
+});
+
+test("a scenario with local telemetry needs Wazuh only by choice", async () => {
+  backend.scenarios = [
+    makeScenario({
+      telemetry_sources: ["local", "wazuh"],
+      requires_wazuh: false,
+      expected_evidence: [{ sources: ["local", "wazuh"], description: "File alerts." }],
+    }),
+    SYNTHETIC,
+  ];
+  renderApp("/scenarios");
+  const filter = await screen.findByLabelText("Telemetry");
+  for (const source of ["local", "wazuh"]) {
+    await userEvent.selectOptions(filter, source);
+    expect(names()).toEqual(["SSH test scenario"]);
+  }
+  expect(screen.getByText("Local or Wazuh telemetry")).toBeVisible();
+
+  await userEvent.click(screen.getByRole("link", { name: "SSH test scenario" }));
+  expect(await screen.findByText("(Local or Wazuh telemetry)")).toBeVisible();
+  const requirements = within(screen.getByRole("region", { name: "Requirements" }));
+  expect(requirements.getByText(/None with local telemetry/)).toBeVisible();
 });
 
 test("an unknown scenario is explained", async () => {

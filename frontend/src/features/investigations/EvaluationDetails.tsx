@@ -1,6 +1,7 @@
 import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
 import { LEVELS, SCORE_CATEGORIES } from "@/features/investigations/labels";
+import { SOURCES } from "@/features/scenarios/labels";
 import type { Evaluation, Finding } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
@@ -170,7 +171,8 @@ function Coverage({ result }: { result: Evaluation }) {
                         <span className="font-mono text-[13px]">{formatDateTime(record.time)}</span>{" "}
                         {record.label}{" "}
                         <span className="text-muted">
-                          {record.source === "synthetic" ? `Synthetic, ${record.id}` : "Wazuh"}
+                          {SOURCES[record.source]}
+                          {record.source === "synthetic" && `, ${record.id}`}
                         </span>
                       </li>
                     ))}

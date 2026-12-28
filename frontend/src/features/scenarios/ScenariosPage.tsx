@@ -3,12 +3,7 @@ import { Button } from "@/components/common/Button";
 import { ErrorState } from "@/components/common/ErrorState";
 import { CONTROL_CLASS, Field } from "@/components/common/Field";
 import { PageHeader } from "@/components/common/PageHeader";
-import {
-  CATEGORIES,
-  DIFFICULTIES,
-  RISK_LEVELS,
-  TELEMETRY_MODES,
-} from "@/features/scenarios/labels";
+import { CATEGORIES, DIFFICULTIES, RISK_LEVELS, telemetryLabel } from "@/features/scenarios/labels";
 import { useScenarios } from "@/features/scenarios/queries";
 import type { ScenarioList, ScenarioSummary } from "@/types/api";
 
@@ -24,21 +19,28 @@ const FILTERS: { name: string; label: string; options: Record<string, string> }[
   {
     name: "telemetry",
     label: "Telemetry",
-    options: Object.fromEntries(
-      Object.entries(TELEMETRY_MODES).map(([value, { label }]) => [value, label]),
-    ),
+    options: {
+      local: "Local telemetry",
+      wazuh: "Wazuh telemetry",
+      synthetic: "Synthetic telemetry",
+    },
   },
   { name: "duration", label: "Duration", options: DURATIONS },
 ];
 
+function hasTelemetry(scenario: ScenarioSummary, wanted: string): boolean {
+  if (wanted === "synthetic") return scenario.telemetry_mode !== "native";
+  return scenario.telemetry_sources.some((source) => source === wanted);
+}
+
 function matches(scenario: ScenarioSummary, filters: URLSearchParams): boolean {
-  const wanted = (name: string, value: string) =>
-    !filters.get(name) || filters.get(name) === value;
+  const wanted = (name: string, value: string) => !filters.get(name) || filters.get(name) === value;
   const duration = filters.get("duration");
+  const telemetry = filters.get("telemetry");
   return (
     wanted("difficulty", scenario.difficulty) &&
     wanted("category", scenario.category) &&
-    wanted("telemetry", scenario.telemetry_mode) &&
+    (!telemetry || hasTelemetry(scenario, telemetry)) &&
     (!duration || scenario.estimated_minutes <= Number(duration))
   );
 }
@@ -47,7 +49,7 @@ function ScenarioRow({ scenario }: { scenario: ScenarioSummary }) {
   const facts = [
     ["Category", CATEGORIES[scenario.category]],
     ["Duration", `About ${scenario.estimated_minutes} minutes`],
-    ["Telemetry", TELEMETRY_MODES[scenario.telemetry_mode].label],
+    ["Telemetry", telemetryLabel(scenario.telemetry_mode, scenario.telemetry_sources)],
     ["Needs Wazuh", scenario.requires_wazuh ? "Yes" : "No"],
     ["Risk", RISK_LEVELS[scenario.risk_level]],
   ];
@@ -142,7 +144,11 @@ export function ScenariosPage() {
             {scenarios.data.rejected.length > 0 && (
               <RejectedFiles rejected={scenarios.data.rejected} />
             )}
-            <div role="group" aria-label="Filter scenarios" className="flex flex-wrap items-end gap-3">
+            <div
+              role="group"
+              aria-label="Filter scenarios"
+              className="flex flex-wrap items-end gap-3"
+            >
               {FILTERS.map(({ name, label, options }) => (
                 <Field key={name} id={`filter-${name}`} label={label}>
                   {(props) => (

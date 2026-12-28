@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 Difficulty = Literal["beginner", "intermediate", "advanced"]
 Category = Literal["authentication", "privilege_escalation", "file_integrity", "process", "network"]
 TelemetryMode = Literal["native", "synthetic", "mixed"]
+# Who detects the native activity of an exercise.
+TelemetrySource = Literal["local", "wazuh"]
 RiskLevel = Literal["none", "low", "medium"]
 Severity = Literal["low", "medium", "high", "critical"]
 ScoreCategory = Literal[
@@ -29,6 +31,7 @@ ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=64)]
 ActionId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]+(\.[a-z0-9_]+)+$", max_length=100)]
 RuleId = Annotated[str, StringConstraints(pattern=r"^\d{1,10}$")]
+LocalRuleId = Annotated[str, StringConstraints(pattern=r"^local(-[a-z0-9]+)+$", max_length=64)]
 
 
 class Model(BaseModel):
@@ -80,6 +83,8 @@ class WazuhEvidence(Model):
     id: Slug
     description: Text  # shown before the exercise, so it must not give the answer away
     rule_ids: list[RuleId] = Field(min_length=1, max_length=20)
+    # The application's own rules for the same activity. With them, Wazuh is not needed.
+    local_rule_ids: list[LocalRuleId] = Field(default=[], max_length=20)
 
 
 class SyntheticEvidence(Model):
@@ -201,6 +206,14 @@ class Scenario(Model):
     analyst_tasks: list[Task] = Field(min_length=1, max_length=20)
     evaluation_rubric: Rubric
 
+    @property
+    def telemetry_sources(self) -> list[TelemetrySource]:
+        """The possible sources for native activity, the default first."""
+        native = [item for item in self.expected_evidence if isinstance(item, WazuhEvidence)]
+        if not native:
+            return []
+        return ["local", "wazuh"] if all(item.local_rule_ids for item in native) else ["wazuh"]
+
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         problems = [*self._mode_problems(), *self._evidence_problems(), *self._rubric_problems()]
@@ -269,6 +282,13 @@ class Scenario(Model):
         }[self.telemetry_mode]
         if sources != wanted:
             problems.append(f"expected_evidence must use: {', '.join(sorted(wanted))}")
+        has_local = {
+            bool(item.local_rule_ids)
+            for item in self.expected_evidence
+            if isinstance(item, WazuhEvidence)
+        }
+        if len(has_local) > 1:
+            problems.append("give local_rule_ids for all Wazuh evidence or for none")
         for item in self.expected_evidence:
             if isinstance(item, SyntheticEvidence):
                 problems += [

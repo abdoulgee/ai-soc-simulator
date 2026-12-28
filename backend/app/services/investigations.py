@@ -129,7 +129,7 @@ def _check_evidence(
     session: Session, exercise: Exercise, scenario: Scenario, links: list[EvidenceLink]
 ) -> None:
     alerts = ExerciseRepository(session).alerts(exercise.id)
-    known = {("wazuh", str(alert.id)) for alert in alerts}
+    known = {(alert.origin, str(alert.id)) for alert in alerts}
     known |= {("synthetic", event.id) for event in scenario.synthetic_events}
     keys = [(link.source, link.id) for link in links]
     if not set(keys) <= known:

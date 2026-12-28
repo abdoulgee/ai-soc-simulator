@@ -9,7 +9,7 @@ AI SOC Simulator uses a modular local-first architecture.
 
 The frontend communicates with a local FastAPI backend. The backend manages scenarios, simulation execution, AI provider integrations, Wazuh connections, investigation data, and evaluation.
 
-The application connects to an existing Wazuh deployment. Wazuh remains an independent service.
+The application detects the activity of its exercises itself. It can also connect to an existing Wazuh deployment, which remains an independent service.
 
 ## 2. Technology Stack
 
@@ -367,7 +367,9 @@ The executor must:
 Support three modes.
 
 ### Native
-The scenario performs approved local actions intended to produce endpoint activity that an installed Wazuh agent can collect.
+The scenario performs approved local actions intended to produce endpoint activity. Each exercise uses one source: local telemetry, where the application detects the activity with fixed read-only rules, or an installed Wazuh agent.
+
+Local alerts must not be represented as Wazuh alerts.
 
 ### Synthetic
 The scenario uses clearly labelled synthetic training records.

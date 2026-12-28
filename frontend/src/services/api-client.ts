@@ -29,6 +29,7 @@ import type {
   ScenarioDetail,
   ScenarioList,
   SystemInfo,
+  TelemetrySource,
 } from "@/types/api";
 
 const BASE_PATH = "/api/v1";
@@ -172,10 +173,20 @@ export const api = {
   exercises: (signal?: AbortSignal) => request<ExerciseSummary[]>("/exercises", { signal }),
   exercise: (id: string, signal?: AbortSignal) =>
     request<ExerciseDetail>(`/exercises/${encodeURIComponent(id)}`, { signal }),
-  createExercise: (scenarioId: string, approvalMode: ApprovalMode, plannedBy: PlannedBy) =>
+  createExercise: (
+    scenarioId: string,
+    approvalMode: ApprovalMode,
+    plannedBy: PlannedBy,
+    source?: TelemetrySource,
+  ) =>
     request<ExerciseDetail>("/exercises", {
       method: "POST",
-      body: { scenario_id: scenarioId, approval_mode: approvalMode, planned_by: plannedBy },
+      body: {
+        scenario_id: scenarioId,
+        approval_mode: approvalMode,
+        planned_by: plannedBy,
+        telemetry_source: source,
+      },
     }),
   startExercise: (
     id: string,

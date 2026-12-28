@@ -19,7 +19,7 @@ from app.engine.lifecycle import (
     ExerciseStatus,
     can_change,
 )
-from app.engine.scenario_schema import PlannedAction, Scenario
+from app.engine.scenario_schema import PlannedAction, Scenario, TelemetrySource
 
 ApprovalMode = Literal["automatic", "manual"]
 PlannedBy = Literal["scenario", "ai"]
@@ -32,6 +32,7 @@ class FoundAlert:
     time: datetime
     match: Match
     source: dict[str, Any]
+    origin: TelemetrySource = "wazuh"
 
 
 class ExerciseStore:
@@ -41,7 +42,11 @@ class ExerciseStore:
         self._database = database
 
     def create(
-        self, scenario: Scenario, approval_mode: ApprovalMode, planned_by: PlannedBy = "scenario"
+        self,
+        scenario: Scenario,
+        approval_mode: ApprovalMode,
+        planned_by: PlannedBy = "scenario",
+        telemetry_source: TelemetrySource | None = None,
     ) -> str:
         exercise_id = uuid.uuid4().hex
         with self._database.session() as session:
@@ -55,6 +60,7 @@ class ExerciseStore:
                     status="ready",
                     approval_mode=approval_mode,
                     planned_by=planned_by,
+                    telemetry_source=telemetry_source,
                 )
             )
             AuditRepository(session).record(
@@ -154,7 +160,7 @@ class ExerciseStore:
                 row = known.get((item.index, item.document_id))
                 if row is None:
                     row = ExerciseAlert(
-                        exercise_id=exercise_id, index_name=item.index,
+                        exercise_id=exercise_id, origin=item.origin, index_name=item.index,
                         document_id=item.document_id, alert_time=item.time, source=item.source,
                     )  # fmt: skip
                     repository.add_alert(row)

@@ -97,6 +97,7 @@ export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDet
     telemetry_mode: "native",
     risk_level: "low",
     objectives: ["Read alerts"],
+    telemetry_sources: ["wazuh"],
     requires_wazuh: true,
     description: "A description.",
     setup: ["The SSH server is running."],
@@ -107,7 +108,7 @@ export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDet
     supports_ai_planning: false,
     safety_notes: ["Uses invented account names."],
     cleanup: "Nothing to clean up.",
-    expected_evidence: [{ source: "wazuh", description: "Login alerts." }],
+    expected_evidence: [{ sources: ["wazuh"], description: "Login alerts." }],
     tasks: [{ id: "a", type: "text", prompt: "What happened?", options: [] }],
     ...changes,
   };
@@ -127,6 +128,7 @@ export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDet
     score: null,
     description: "A description.",
     telemetry_mode: "native",
+    telemetry_source: "wazuh",
     approval_mode: "automatic",
     planned_by: "scenario",
     plan_summary: null,
@@ -139,6 +141,7 @@ export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDet
 
 export function makeExerciseAlerts(changes: Partial<ExerciseAlerts> = {}): ExerciseAlerts {
   return {
+    origin: "wazuh",
     agent_id: "001",
     agent_name: "test-host",
     window_start: "2026-01-01T00:00:00Z",
@@ -207,6 +210,7 @@ export function makeReport(changes: Partial<Report> = {}): Report {
     category: "authentication",
     difficulty: "beginner",
     telemetry_mode: "synthetic",
+    telemetry_source: null,
     started_at: "2026-01-01T00:00:00Z",
     submitted_at: "2026-01-01T00:20:05Z",
     duration_seconds: 1205,

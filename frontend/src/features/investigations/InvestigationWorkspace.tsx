@@ -21,8 +21,8 @@ function Telemetry({ exercise, marks }: { exercise: ExerciseDetail; marks?: Evid
       {exercise.synthetic_records.length > 0 && (
         <SyntheticRecords records={exercise.synthetic_records} marks={marks} />
       )}
-      {exercise.telemetry_mode !== "synthetic" && (
-        <RelatedAlerts exerciseId={exercise.id} marks={marks} />
+      {exercise.telemetry_source && (
+        <RelatedAlerts exerciseId={exercise.id} source={exercise.telemetry_source} marks={marks} />
       )}
     </>
   );
@@ -135,7 +135,7 @@ function Loaded({ exercise, initial, onReload }: LoadedProps) {
             evidence={work.evidence}
             records={exercise.synthetic_records}
             exerciseId={exercise.id}
-            usesWazuh={exercise.telemetry_mode !== "synthetic"}
+            hasAlerts={exercise.telemetry_source !== null}
             marks={marks}
             onComment={({ source, id }, comment) =>
               saver.change(({ evidence }) => ({

@@ -90,9 +90,10 @@ export function OverviewPage() {
         {needsWazuh && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-card px-4 py-3">
             <div>
-              <p className="font-medium">Connect your Wazuh installation</p>
+              <p className="font-medium">Wazuh is optional</p>
               <p className="text-muted">
-                Alerts come from a Wazuh 4.x server that you install and manage yourself.
+                Only some exercises and the SOC Dashboard need it. You install and manage a Wazuh
+                4.x server yourself.
               </p>
             </div>
             <Link

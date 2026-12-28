@@ -1,4 +1,4 @@
-"""Decide whether a Wazuh alert belongs to an exercise.
+"""Decide whether an alert belongs to an exercise.
 
 The rules are fixed and explainable. An alert is never related only because it arrived during the
 exercise: it must also name something the exercise used, or come from a rule the scenario expects.
@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
+from app.database.models import SimulationAction
+from app.engine.action_catalog import ActionCatalogue
 from app.schemas.alerts import Alert
 
 Confidence = Literal["high", "medium", "low"]
@@ -51,12 +53,23 @@ def correlate(alert: Alert, source: dict[str, Any], expected: Expectation) -> Ma
         return None
 
     texts = [text for name in _FIELDS if isinstance(text := _field(source, name), str)]
-    names_activity = any(
-        alert.timestamp >= activity.started_at - CLOCK_TOLERANCE
-        and any(_contains(text, indicator) for text in texts for indicator in activity.indicators)
-        for activity in expected.activities
+    return assess(
+        alert.timestamp,
+        texts,
+        rule_fits=alert.rule.id in expected.rule_ids,
+        activities=expected.activities,
     )
-    rule_fits = alert.rule.id in expected.rule_ids
+
+
+def assess(
+    time: datetime, texts: Sequence[str], *, rule_fits: bool, activities: Sequence[Activity]
+) -> Match | None:
+    """For an alert that is known to come from the right computer and time."""
+    names_activity = any(
+        time >= activity.started_at - CLOCK_TOLERANCE
+        and any(_contains(text, indicator) for text in texts for indicator in activity.indicators)
+        for activity in activities
+    )
 
     base: tuple[Reason, ...] = ("same_endpoint", "in_time_window")
     if names_activity and rule_fits:
@@ -66,6 +79,18 @@ def correlate(alert: Alert, source: dict[str, Any], expected: Expectation) -> Ma
     if rule_fits:
         return Match("low", (*base, "rule_fits"))
     return None
+
+
+def executed_activities(
+    actions: Sequence[SimulationAction], catalogue: ActionCatalogue
+) -> list[Activity]:
+    activities = []
+    for action in actions:
+        definition = catalogue.get(action.action_id)
+        if action.started_at and definition:
+            parameters = definition.parameters.model_validate(action.parameters)
+            activities.append(Activity(action.started_at, definition.indicators(parameters)))
+    return activities
 
 
 def _contains(text: str, indicator: str) -> bool:

@@ -11,7 +11,7 @@ import { ActionHistory, describeParameters } from "@/features/exercises/ActionHi
 import { EXERCISE_VIEWS, isActive } from "@/features/exercises/labels";
 import { useControlExercise, useDecideAction, useExercise } from "@/features/exercises/queries";
 import { InvestigationWorkspace } from "@/features/investigations/InvestigationWorkspace";
-import { TELEMETRY_MODES } from "@/features/scenarios/labels";
+import { exerciseTelemetry } from "@/features/scenarios/labels";
 import { ApiError } from "@/services/api-client";
 import type { ExerciseDetail, SimulationAction } from "@/types/api";
 import { formatDateTime, formatDuration } from "@/utils/format";
@@ -169,7 +169,7 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
               : []),
             {
               term: "Telemetry",
-              value: TELEMETRY_MODES[exercise.telemetry_mode].label,
+              value: exerciseTelemetry(exercise),
             },
             {
               term: "Started",

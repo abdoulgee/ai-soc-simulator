@@ -20,7 +20,7 @@ class _Input(BaseModel):
 
 
 class EvidenceLink(_Input):
-    source: Literal["wazuh", "synthetic"]
+    source: Literal["wazuh", "local", "synthetic"]
     id: Identifier
     comment: str = Field(default="", max_length=1_000)
 
