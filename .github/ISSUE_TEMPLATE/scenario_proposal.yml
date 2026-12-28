@@ -1,0 +1,30 @@
+name: Scenario proposal
+description: Suggest a new training scenario.
+labels: [scenario]
+body:
+  - type: markdown
+    attributes:
+      value: See docs/scenarios.md for what a scenario can contain.
+  - type: textarea
+    id: story
+    attributes:
+      label: What happens, and what should the analyst learn?
+    validations:
+      required: true
+  - type: dropdown
+    id: telemetry
+    attributes:
+      label: Telemetry
+      options:
+        - Synthetic (works without Wazuh)
+        - Wazuh
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: actions
+    attributes:
+      label: Actions
+      description: >
+        Which registered actions does it use? New actions need a reviewed handler that is safe to run
+        on the user's own computer.

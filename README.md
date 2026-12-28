@@ -72,12 +72,30 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 8, optional AI:** implemented for local models and for Claude. AI can vary an exercise within fixed rules and explain a result, but never run commands or change a score. Tested with a stand-in, **not yet with a real model**. See `docs/ai.md`.
 - **Phase 9, reports and history:** complete. Every submitted investigation has a report that can be printed or downloaded as Markdown or JSON, and the performance view shows how your scores develop.
 - **Phase 10, testing and hardening:** complete. Failures of the disk, the database and remote servers are tested, and so is the real application process. What still needs real systems is listed in `docs/release-checklist.md`.
+- **Phase 11, packaging:** complete. An installable Linux release, tested on Fedora 43 and Ubuntu 24.04. **No release has been published yet**, so for now run the application from source.
 
 ## Getting Started
+
+### Install a release
+
+Requirements: Linux and Python 3.12 or newer. Download the archive from the
+[releases page](https://github.com/abdoulgee/ai-soc-simulator/releases), then:
+
+```bash
+tar -xzf ai-soc-simulator-*-linux.tar.gz
+ai-soc-simulator-*-linux/install.sh
+ai-soc-simulator --open
+```
+
+See `docs/install.md` for details, upgrading and uninstalling.
+
+### Run from source
 
 Requirements: Linux, Python 3.12 or newer, and Node.js 22 or newer.
 
 ```bash
+git clone https://github.com/abdoulgee/ai-soc-simulator.git
+cd ai-soc-simulator
 scripts/setup.sh    # install dependencies and build the frontend
 scripts/start.sh    # run the application
 ```
@@ -94,7 +112,8 @@ See `docs/wazuh.md` for which Wazuh version to install and how to connect it, an
 - `DESIGN_SPECIFICATION.md` — UI/UX and visual design requirements.
 - `IMPLEMENTATION_ROADMAP.md` — Development phases and milestones.
 - `CLAUDE.md` — Instructions for Claude Code.
-- `docs/setup.md` — Setup, configuration and troubleshooting.
+- `docs/install.md` — Installing, upgrading and removing a release.
+- `docs/setup.md` — Running from source, configuration and troubleshooting.
 - `docs/wazuh.md` — Installing and connecting Wazuh.
 - `docs/ai.md` — The optional AI provider, and what it receives.
 - `docs/scenarios.md` — Writing scenarios.
@@ -102,6 +121,8 @@ See `docs/wazuh.md` for which Wazuh version to install and how to connect it, an
 - `docs/api.md` — Implemented API endpoints.
 - `docs/release-checklist.md` — What to verify before a release.
 - `CONTRIBUTING.md` — Development workflow.
+- `docs/releasing.md` — Building and publishing a release.
+- `SECURITY.md` — Reporting vulnerabilities, and known limits.
 - `CHANGELOG.md` — Release history.
 
 ## Development Philosophy

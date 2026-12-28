@@ -37,7 +37,7 @@ ai-soc-simulator = "app.__main__:main"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["scenarios/*.yaml"]
+app = ["scenarios/*.yaml", "bundle/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -8,6 +8,15 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+# Only in an installed release: scripts/build-release.sh puts the files that live outside the
+# Python package in a source checkout here.
+BUNDLE_DIR = Path(__file__).resolve().parents[1] / "bundle"
+
+
+def resource_dir(name: str, source: Path) -> Path:
+    """The bundled copy in an installed release, or ``source`` in a source checkout."""
+    bundled = BUNDLE_DIR / name
+    return bundled if bundled.is_dir() else source
 
 
 def default_data_dir() -> Path:
@@ -23,7 +32,7 @@ class Settings(BaseSettings):
     port: int = Field(default=8420, ge=1024, le=65535)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     data_dir: Path = Field(default_factory=default_data_dir)
-    frontend_dist: Path = BACKEND_ROOT.parent / "frontend" / "dist"
+    frontend_dist: Path = resource_dir("frontend", BACKEND_ROOT.parent / "frontend" / "dist")
     # "auto" uses the desktop keyring when there is one, otherwise a file only the user can read.
     secret_store: Literal["auto", "keyring", "file"] = "auto"  # noqa: S105
     # Extra browser origins allowed to call the API. Only the Vite dev server needs this.

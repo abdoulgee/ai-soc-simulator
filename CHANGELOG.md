@@ -32,6 +32,9 @@
 - Reports of submitted investigations, with search, printing, and downloads as Markdown or JSON.
 - Performance view with the score history, points by category and scores by scenario.
 - The exercise history has no limit any more, can be filtered, and appears on each scenario's page.
+- Installable Linux release for a single user, with a menu entry, an upgrade path and an uninstaller.
+  It needs Python but not Node.js. Dependencies are pinned and verified by hash.
+- Command-line options `--open` and `--version`.
 
 ### Fixed
 
@@ -46,3 +49,5 @@
 - The database was readable for other users when the data directory already existed with open
   permissions.
 - Database errors are explained instead of reported as unexpected errors.
+- Closing the terminal window now stops the application properly, including the cleanup of a running
+  exercise.

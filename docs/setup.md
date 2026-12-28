@@ -1,5 +1,8 @@
 # Setup
 
+This page is about running from source. To install a release, see `install.md`. The configuration below
+applies to both.
+
 ## Requirements
 
 - Linux. Developed and tested on Fedora 43.
