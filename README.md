@@ -103,3 +103,4 @@ Do not build a mock dashboard that only displays invented alerts. The applicatio
 ## Licence
 
 Apache License 2.0. See `LICENSE`.
+# ai-soc-simulator
