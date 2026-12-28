@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-28)
+
+First release. Three of the five scenarios work without Wazuh, with clearly labelled synthetic records.
+
+### Not tested with real systems yet
+
+Automatic tests use stand-ins for these. Please report what you find.
+
+- A real Wazuh server. The connection, the alerts and their relation to an exercise were only tested
+  against a simulated Wazuh 4.x server.
+- The scenarios "Suspicious SSH logins" and "Unexpected file changes" with a real Wazuh agent.
+- A real AI model, local or Claude.
+- ARM computers, and starting from the menu of a real desktop.
 
 ### Added
 
