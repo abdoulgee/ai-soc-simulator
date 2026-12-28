@@ -60,7 +60,7 @@ After the exercise, the system compares the analyst's investigation with the sce
 
 ## Project Status
 
-Early development, following `IMPLEMENTATION_ROADMAP.md`.
+Version 0.1.0, an early release. All phases of `IMPLEMENTATION_ROADMAP.md` are built, but some parts have only been tested with stand-ins, as stated below.
 
 - **Phase 1, foundation:** complete.
 - **Phase 2, Wazuh integration:** implemented for Wazuh 4.x and tested against a simulated server. It has **not been verified against a real Wazuh installation yet**.
@@ -72,7 +72,7 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 8, optional AI:** implemented for local models and for Claude. AI can vary an exercise within fixed rules and explain a result, but never run commands or change a score. Tested with a stand-in, **not yet with a real model**. See `docs/ai.md`.
 - **Phase 9, reports and history:** complete. Every submitted investigation has a report that can be printed or downloaded as Markdown or JSON, and the performance view shows how your scores develop.
 - **Phase 10, testing and hardening:** complete. Failures of the disk, the database and remote servers are tested, and so is the real application process. What still needs real systems is listed in `docs/release-checklist.md`.
-- **Phase 11, packaging:** complete. An installable Linux release, tested on Fedora 43 and Ubuntu 24.04. **No release has been published yet**, so for now run the application from source.
+- **Phase 11, packaging:** complete. An installable Linux release, tested on Fedora 43 and Ubuntu 24.04. Version 0.1.0 is the first release.
 
 ## Getting Started
 
