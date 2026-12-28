@@ -101,6 +101,7 @@ export function makeScenario(changes: Partial<ScenarioDetail> = {}): ScenarioDet
     requires_wazuh: true,
     description: "A description.",
     setup: ["The SSH server is running."],
+    local_setup: [],
     required_wazuh_sources: ["SSH log entries"],
     permitted_actions: [{ id: "linux.test_action", description: "Does a harmless test." }],
     maximum_duration_seconds: 600,

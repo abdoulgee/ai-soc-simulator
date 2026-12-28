@@ -85,6 +85,14 @@ means that `secrets.json` is damaged or not readable; delete it and enter the pa
 **An exercise ended with "Cleanup was not complete"**: the message names the files that are left in
 `training-files` inside the data directory. They are harmless text files. Delete them yourself.
 
+**"Your account cannot read the system journal"**: the SSH exercise needs the log entries of the SSH
+server. Administrators can read them. Other accounts can after `sudo usermod -aG systemd-journal $USER`
+and a new login. That group can read all system logs, so decide whether you want this.
+
+**The SSH exercise finished, but there are no alerts**: the server must write to the journal of
+systemd at the usual log level. Compare with `journalctl _SYSTEMD_UNIT=sshd.service` (`ssh.service`
+on Debian and Ubuntu).
+
 **Problems with Wazuh or an AI provider**: see `wazuh.md` and `ai.md`.
 
 **"Invalid host header"**: open the application through `127.0.0.1` or `localhost`, not another name.

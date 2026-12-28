@@ -27,7 +27,8 @@ notes and the README must then say so.
 | Item | Last verified |
 | --- | --- |
 | `pytest -m live` against Wazuh 4.14 (see `wazuh.md`) | never |
-| "Suspicious SSH logins" with a real SSH server and Wazuh agent | never |
+| "Suspicious SSH logins" with the real SSH server and local telemetry | never |
+| "Suspicious SSH logins" with the real SSH server and a Wazuh agent | never |
 | "Unexpected file changes" with a real Wazuh agent | never |
 | Related alerts have the right confidence with real alerts | never |
 | AI plan and explanation with a local model | never |
@@ -39,7 +40,7 @@ notes and the README must then say so.
 Repeat this for every change to the named parts.
 
 - [ ] New actions have a strict parameter schema, a timeout, a cleanup and tests for refused input.
-- [ ] `ssh_login.py` is still the only place that starts a program.
+- [ ] `ssh_login.py` and `ssh_monitor.py` are still the only places that start a program.
 - [ ] The Wazuh clients still send only read requests.
 - [ ] No response before the submission reveals the ground truth.
 - [ ] Synthetic records are labelled everywhere, including in reports.

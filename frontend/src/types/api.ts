@@ -192,6 +192,8 @@ export interface ScenarioDetail extends ScenarioSummary {
   description: string;
   /** Only for Wazuh, like the required sources. */
   setup: string[];
+  /** Only for local telemetry. */
+  local_setup: string[];
   required_wazuh_sources: string[];
   permitted_actions: { id: string; description: string }[];
   maximum_duration_seconds: number;

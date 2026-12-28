@@ -64,23 +64,33 @@ is ever resumed automatically.
 
 Each exercise that acts on this computer has one source, fixed when it is created: `local` or `wazuh`.
 
-**Local telemetry** (`engine/local_telemetry.py`) watches the training directory during the exercise.
+**Local telemetry** starts only the monitors whose rules the scenario names.
 
-- It only reads. It ignores symbolic links, subdirectories and everything outside that directory.
-- It is told nothing about the simulation. An alert exists only because the disk changed. If an action
-  fails, there is no alert.
-- It begins before the first action and ends after the last one, before the cleanup.
-- If it cannot begin, the exercise fails with `telemetry_unavailable` and nothing runs. If it cannot
+- `engine/local_telemetry.py` watches the training directory. It ignores symbolic links,
+  subdirectories and everything outside that directory.
+- `engine/ssh_monitor.py` reads new entries of the SSH server from the system journal, with one fixed
+  `journalctl` command. It believes only entries that the journal itself attributes to root and to the
+  SSH service, because any program can write text that looks like a login attempt. It keeps attempts
+  with unknown accounts, also those from other computers, and nothing else.
+
+Both have this in common:
+
+- They only read.
+- They are told nothing about the simulation. An alert exists only because a file really changed or
+  the SSH server really logged an attempt. If an action fails, there is no alert.
+- They begin before the first action and end after the last one, before the cleanup. Nothing from
+  before the exercise is read.
+- If one cannot begin, the exercise fails with `telemetry_unavailable` and nothing runs. If one cannot
   read later, the exercise page says that alerts may be missing.
-- Alerts have their own rule IDs, `origin: "local"`, no rule level and no log line, because there is
-  none. The complete observation is stored in `exercise_alerts` and is shown as the raw event.
+- Alerts have their own rule IDs, `origin: "local"`, and no rule level. A file change has no log
+  line. The complete observation is stored in `exercise_alerts` and is shown as the raw event.
 
 **Wazuh** alerts are searched in the Indexer, as described next.
 
 ## How alerts are related to an exercise
 
-Both sources use the same table of matches. With Wazuh, the search covers one agent, from the start of the exercise until 10 minutes after its end, or until
-the next Wazuh exercise starts. Being in that window is never enough. An alert must also match:
+Both sources use the same table of matches. With Wazuh, the search covers one agent, from the
+start of the exercise until 10 minutes after its end, or until the next Wazuh exercise starts. Being in that window is never enough. An alert must also match:
 
 | Match | The alert names an account or file that the exercise used | Its rule is expected by the scenario |
 | --- | --- | --- |
@@ -159,7 +169,7 @@ report list and shows only stored results.
 
 `tests/test_failures.py` causes these failures, `tests/test_process.py` kills and restarts the real
 application, and `tests/test_hardening.py` checks rules for the whole code base: no shell or `eval`,
-one place that starts a program, a trusted origin for every change, and no crash on hostile input.
+two places that start a fixed program, a trusted origin for every change, and no crash on hostile input.
 
 ## Decisions
 
@@ -171,7 +181,7 @@ one place that starts a program, a trusted origin for every change, and no crash
 - **Local telemetry is the default.** The original design needed a Wazuh server for every real alert.
   That server needs more memory and disk space than many laptops have. The application now detects
   the activity of its own exercises. It is no replacement for a SIEM: it watches nothing between
-  exercises and nothing but its own training directory.
+  exercises and nothing but its own training directory and SSH logins.
 - **No daemon, no root, no file events.** Checking a small directory twice a second needs no extra
   dependency and no permission.
 - **Synchronous SQLAlchemy.** Database routes are plain `def` functions, which FastAPI runs in a
@@ -220,6 +230,7 @@ one place that starts a program, a trusted origin for every change, and no crash
 
 - Phase 2: run `tests/live` against a real Wazuh 4.14 server.
 - Later: an adapter for Wazuh 5.
+- Local telemetry: run the SSH exercise against the real SSH server.
 - Phase 4: run the native exercises against the real SSH server and a real Wazuh agent.
 - Phase 5: confirm the matching rules with real alerts from Wazuh 4.14.
 - Phase 8: try a real local model and a real Claude key. Only stand-ins were used so far.

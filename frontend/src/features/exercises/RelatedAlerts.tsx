@@ -79,9 +79,9 @@ function AlertRows({ source, items, selected, onSelect, marks }: TableProps) {
                   <button type="button" aria-expanded={isSelected} className="text-left">
                     {alert.rule.description ?? "No description"}
                   </button>
-                  {source === "local" && alert.location && (
+                  {source === "local" && (alert.full_log ?? alert.location) && (
                     <span className="mt-1 block font-mono text-xs wrap-anywhere text-muted">
-                      {alert.location}
+                      {alert.full_log ?? alert.location}
                     </span>
                   )}
                 </td>
@@ -158,7 +158,7 @@ export function RelatedAlerts({ exerciseId, source, marks }: Props) {
       <Panel title={TITLES[source]}>
         {isLocal ? (
           <p className="border-b border-line px-4 py-3 text-muted">
-            Real changes on this computer, detected by this application. They do not come from
+            Real activity on this computer, detected by this application. They do not come from
             Wazuh.
           </p>
         ) : (
@@ -188,7 +188,7 @@ export function RelatedAlerts({ exerciseId, source, marks }: Props) {
         {!alerts.is_complete && (
           <p className="border-b border-line px-4 py-3">
             {isLocal
-              ? "This application could not watch the whole time. Some changes may be missing."
+              ? "This application could not watch the whole time. Some alerts may be missing."
               : "This computer produced too many alerts to check them all. Later ones may be missing."}
           </p>
         )}

@@ -6,7 +6,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.engine import ssh_monitor
 from app.main import create_app
+from tests.fake_journal import FakeJournal
 from tests.fake_wazuh import Certificates, FakeWazuh, create_certificates, serve
 
 BASE_URL = "http://127.0.0.1:8420"
@@ -20,6 +22,18 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     for name in [n for n in os.environ if n.startswith("SOCSIM_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+
+
+@pytest.fixture(autouse=True)
+def fake_journal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> FakeJournal:
+    """Always active: no test may read the journal of this computer."""
+    journal = FakeJournal(tmp_path_factory.mktemp("journal"))
+    journal.add("Server listening on 127.0.0.1 port 22.")
+    monkeypatch.setattr(ssh_monitor, "JOURNALCTL", str(journal.program))
+    monkeypatch.setattr(ssh_monitor.SshMonitor, "settle_seconds", 0.0)
+    return journal
 
 
 @pytest.fixture(scope="session")

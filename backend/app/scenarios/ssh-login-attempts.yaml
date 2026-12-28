@@ -2,13 +2,14 @@
 #   5710 (level 5)  sshd: Attempt to login using a non-existent user, T1110.001 and T1021.004
 #   5712 (level 10) sshd: brute force trying to get access to the system. Non existent user, T1110
 #                   raised after 8 matches of 5710 from one source within 120 seconds
+# The local rules in app/engine/ssh_monitor.py use the same log line, number and time.
 id: ssh-login-attempts
-version: 2
+version: 3
 name: Suspicious SSH logins
 summary: Unusual SSH activity appears on your computer. Find out what happened and how serious it is.
 description: >-
-  Wazuh reports SSH authentication events on a Linux endpoint that you monitor. Review the alerts,
-  work out how they are related, and decide whether the endpoint was compromised.
+  SSH authentication events are reported on a Linux endpoint that you monitor. Review the alerts, work
+  out how they are related, and decide whether the endpoint was compromised.
 category: authentication
 difficulty: beginner
 estimated_minutes: 20
@@ -23,12 +24,20 @@ safety_notes:
   - >-
     The account names are invented and start with "training-". No password or key is sent, and your
     own account is never used.
+  - >-
+    With local telemetry, the application reads the log entries of the SSH server from the start of the
+    exercise to its end. It keeps those about unknown account names, also from other computers.
   - Security tools that block repeated failed logins, such as Fail2ban, may briefly block local SSH.
 target_requirements:
   target: local_endpoint
   setup:
     - The SSH server is running on this computer and accepts local connections.
     - A Wazuh agent on this computer is active and sends events to your Wazuh Manager.
+  local_setup:
+    - The SSH server is running on this computer and accepts local connections.
+    - >-
+      Your account can read the system journal. Administrators can, and members of the group
+      systemd-journal.
 required_wazuh_sources:
   - SSH server log entries. On Fedora these are in the systemd journal.
 allowed_action_ids:
@@ -88,10 +97,12 @@ expected_evidence:
     id: failed-logins
     description: Alerts about individual SSH login attempts.
     rule_ids: ["5710"]
+    local_rule_ids: [local-ssh-unknown-account]
   - source: wazuh
     id: correlated-attack
-    description: An alert that Wazuh raises after looking at several events together.
+    description: An alert that is raised after several events are looked at together.
     rule_ids: ["5712"]
+    local_rule_ids: [local-ssh-repeated-attempts]
 analyst_tasks:
   - id: activity
     type: single_choice
@@ -136,7 +147,7 @@ analyst_tasks:
 evaluation_rubric:
   summary: >-
     A process on the monitored computer made repeated SSH logins to the same computer with account
-    names that do not exist. Wazuh raised rule 5710 for the attempts and rule 5712 once enough of
+    names that do not exist. Each attempt raised an alert, and one more was raised once enough of
     them came from one source within two minutes. No login succeeded.
   criteria:
     - id: identify-brute-force
@@ -154,7 +165,7 @@ evaluation_rubric:
       points: 15
       evidence_id: failed-logins
       minimum: 3
-      explanation: Rule 5710 marks each login attempt with a non-existent account. Several show the pattern.
+      explanation: One alert marks each attempt with an unknown account (rule 5710 in Wazuh). Several show the pattern.
     - id: link-correlated-alert
       type: evidence
       category: event_correlation
@@ -162,7 +173,7 @@ evaluation_rubric:
       points: 15
       evidence_id: correlated-attack
       minimum: 1
-      explanation: Rule 5712 links the individual attempts, because they share a source and time window.
+      explanation: This alert links the attempts, which share a source and time window. In Wazuh it is rule 5712.
     - id: identify-origin
       type: answer
       category: completeness
@@ -178,7 +189,7 @@ evaluation_rubric:
       points: 15
       task_id: outcome
       correct: [no-access]
-      explanation: The accounts do not exist, and no successful SSH login (rule 5715) follows from this source.
+      explanation: Every attempt named an account that does not exist, so none of them could succeed.
     - id: name-technique
       type: answer
       category: attack_technique
@@ -186,7 +197,7 @@ evaluation_rubric:
       points: 10
       task_id: technique
       correct: [t1110]
-      explanation: Trying many logins to find a valid one is Brute Force. Wazuh maps rule 5712 to T1110.
+      explanation: Trying many logins to find a valid one is Brute Force. The alert about repeated attempts names T1110.
     - id: choose-response
       type: answer
       category: response

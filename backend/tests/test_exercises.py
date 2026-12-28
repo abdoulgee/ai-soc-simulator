@@ -165,7 +165,7 @@ def test_native_exercise_needs_working_wazuh(
         "indexer": ConnectionCheck(state="check_failed"),
     }
     monkeypatch.setattr(WazuhService, "checks", lambda _: states)
-    for scenario, source in ((NATIVE, None), (FILES, "wazuh")):
+    for scenario, source in ((NATIVE, "wazuh"), (FILES, "wazuh")):
         exercise = create(client, scenario, source=source)
         error = post(client, f"{exercise}/start", {"confirm_local_activity": True}, 409)["error"]
         assert error["code"] == "wazuh_not_ready"

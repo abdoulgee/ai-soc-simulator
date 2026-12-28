@@ -1,5 +1,6 @@
 """Local telemetry with the real file actions, in a temporary training directory. No Wazuh."""
 
+import asyncio
 import json
 import os
 import sqlite3
@@ -35,7 +36,9 @@ FILE = "training-staff-export.txt"
 
 
 def seen(alerts: list[LocalAlert]) -> list[tuple[str, str]]:
-    return [(alert.rule_id.removeprefix("local-file-"), Path(alert.path).name) for alert in alerts]
+    return [
+        (alert.rule_id.removeprefix("local-file-"), Path(alert.texts[0]).name) for alert in alerts
+    ]
 
 
 # The monitor.
@@ -45,30 +48,30 @@ def seen(alerts: list[LocalAlert]) -> list[tuple[str, str]]:
 def monitor(tmp_path: Path) -> FileMonitor:
     (tmp_path / "old.txt").write_text("old")
     monitor = FileMonitor(tmp_path)
-    monitor.begin()
+    asyncio.run(monitor.begin())
     return monitor
 
 
 def test_each_change_is_reported_once(monitor: FileMonitor, tmp_path: Path) -> None:
-    assert monitor.check() == []  # files that existed before are not news
+    assert asyncio.run(monitor.check()) == []  # files that existed before are not news
     (tmp_path / "new.txt").write_text("1")
-    assert seen(monitor.check()) == [("added", "new.txt")]
-    assert monitor.check() == []
+    assert seen(asyncio.run(monitor.check())) == [("added", "new.txt")]
+    assert asyncio.run(monitor.check()) == []
     (tmp_path / "new.txt").write_text("2")  # the same size
-    (alert,) = monitor.check()
+    (alert,) = asyncio.run(monitor.check())
     assert seen([alert]) == [("modified", "new.txt")]
     file = alert.source["file"]
     assert file["sha256_before"] != file["sha256_after"]
     assert (file["size_before"], file["size_after"]) == (1, 1)
     (tmp_path / "new.txt").unlink()
     (tmp_path / "old.txt").unlink()
-    assert seen(monitor.check()) == [("deleted", "new.txt"), ("deleted", "old.txt")]
-    assert monitor.check() == []
+    assert seen(asyncio.run(monitor.check())) == [("deleted", "new.txt"), ("deleted", "old.txt")]
+    assert asyncio.run(monitor.check()) == []
 
 
 def test_a_new_date_is_not_a_change_of_content(monitor: FileMonitor, tmp_path: Path) -> None:
     os.utime(tmp_path / "old.txt", (1, 1))
-    assert monitor.check() == []
+    assert asyncio.run(monitor.check()) == []
 
 
 def test_only_regular_files_in_the_directory_are_read(monitor: FileMonitor, tmp_path: Path) -> None:
@@ -76,7 +79,7 @@ def test_only_regular_files_in_the_directory_are_read(monitor: FileMonitor, tmp_
     os.mkfifo(tmp_path / "pipe")  # reading it would wait forever
     (tmp_path / "folder").mkdir()
     (tmp_path / "folder" / "inside.txt").touch()
-    assert monitor.check() == []
+    assert asyncio.run(monitor.check()) == []
 
 
 def test_unusual_files(monitor: FileMonitor, tmp_path: Path) -> None:
@@ -84,23 +87,23 @@ def test_unusual_files(monitor: FileMonitor, tmp_path: Path) -> None:
     with (tmp_path / "large").open("wb") as file:
         file.truncate(50 * 1024 * 1024)
     (tmp_path / "secret").touch(mode=0o000)
-    alerts = monitor.check()
+    alerts = asyncio.run(monitor.check())
     assert len(alerts) == 3
     json.dumps([alert.source for alert in alerts]).encode()
-    assert "bad-\\xff.txt" in alerts[0].path
-    assert monitor.check() == []
+    assert "bad-\\xff.txt" in alerts[0].texts[0]
+    assert asyncio.run(monitor.check()) == []
 
 
 def test_a_directory_that_cannot_be_watched(tmp_path: Path) -> None:
     with pytest.raises(MonitorError):
-        FileMonitor(tmp_path / "missing").begin()
+        asyncio.run(FileMonitor(tmp_path / "missing").begin())
     (tmp_path / "link").symlink_to(tmp_path)
     with pytest.raises(MonitorError):
-        FileMonitor(tmp_path / "link").begin()
+        asyncio.run(FileMonitor(tmp_path / "link").begin())
     for number in range(MAX_FILES + 1):
         (tmp_path / str(number)).touch()
     with pytest.raises(MonitorError, match="more than"):
-        FileMonitor(tmp_path).begin()
+        asyncio.run(FileMonitor(tmp_path).begin())
 
 
 # Through the API.
@@ -222,7 +225,7 @@ def test_nothing_runs_when_the_directory_cannot_be_watched(
 
 
 def test_a_gap_is_reported(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(_: FileMonitor) -> list[LocalAlert]:
+    async def fail(_: FileMonitor) -> list[LocalAlert]:
         raise MonitorError("gone")
 
     monkeypatch.setattr(FileMonitor, "check", fail)
@@ -249,7 +252,7 @@ def test_alerts_survive_a_failed_save(client: TestClient, monkeypatch: pytest.Mo
 
 @pytest.mark.parametrize(
     ("scenario", "source"),
-    [(NATIVE, "local"), (SYNTHETIC, "local"), (SYNTHETIC, "wazuh"), (FILES, "synthetic")],
+    [(SYNTHETIC, "local"), (SYNTHETIC, "wazuh"), (FILES, "synthetic")],
 )
 def test_unsupported_sources_are_refused(client: TestClient, scenario: str, source: str) -> None:
     response = client.post(URL, json={"scenario_id": scenario, "telemetry_source": source})
@@ -257,7 +260,7 @@ def test_unsupported_sources_are_refused(client: TestClient, scenario: str, sour
 
 
 def test_defaults(client: TestClient) -> None:
-    for scenario, expected in ((FILES, "local"), (NATIVE, "wazuh"), (SYNTHETIC, None)):
+    for scenario, expected in ((FILES, "local"), (NATIVE, "local"), (SYNTHETIC, None)):
         exercise = create(client, scenario)
         assert client.get(f"{URL}/{exercise}").json()["telemetry_source"] == expected
 

@@ -77,6 +77,7 @@ class PermittedAction(BaseModel):
 class ScenarioDetail(ScenarioSummary):
     description: str
     setup: list[str]  # only with Wazuh
+    local_setup: list[str]  # only with local telemetry
     required_wazuh_sources: list[str]
     permitted_actions: list[PermittedAction]
     maximum_duration_seconds: int
@@ -96,6 +97,7 @@ class ScenarioDetail(ScenarioSummary):
             **_summary_fields(scenario),
             description=scenario.description,
             setup=target.setup if target else [],
+            local_setup=target.local_setup if target else [],
             required_wazuh_sources=scenario.required_wazuh_sources,
             permitted_actions=[
                 PermittedAction(id=definition.id, description=definition.description)

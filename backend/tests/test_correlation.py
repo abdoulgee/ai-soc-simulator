@@ -130,7 +130,7 @@ def add(fake: FakeWazuh, number: int, user: str, rule: str = "5710", offset: flo
 
 
 def start_error(client: TestClient) -> str:
-    exercise = create(client, NATIVE)
+    exercise = create(client, NATIVE, source="wazuh")
     body = post(client, f"{exercise}/start", {"confirm_local_activity": True}, 409)
     return str(body["error"]["code"])
 
@@ -179,7 +179,7 @@ def test_local_exercise_needs_the_right_active_agent(
     fake.agents[1]["name"] = "another-computer"
     assert start_error(client) == "endpoint_changed"
     fake.replies["/agents"] = JSONResponse({}, 403)
-    exercise = create(client, NATIVE)
+    exercise = create(client, NATIVE, source="wazuh")
     post(client, f"{exercise}/start", {"confirm_local_activity": True}, 502)
     assert recorder.ran == []
 

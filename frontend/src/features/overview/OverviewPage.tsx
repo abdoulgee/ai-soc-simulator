@@ -92,8 +92,8 @@ export function OverviewPage() {
             <div>
               <p className="font-medium">Wazuh is optional</p>
               <p className="text-muted">
-                Only some exercises and the SOC Dashboard need it. You install and manage a Wazuh
-                4.x server yourself.
+                Exercises work without it. Only the SOC Dashboard needs it. You install and manage a
+                Wazuh 4.x server yourself.
               </p>
             </div>
             <Link

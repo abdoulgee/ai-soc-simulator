@@ -40,9 +40,17 @@ function Requirements({ scenario }: { scenario: ScenarioDetail }) {
   return (
     <>
       {sources.includes("local") && (
-        <p className="border-b border-line p-4">
-          None with local telemetry. The rest is needed only if you choose Wazuh telemetry.
-        </p>
+        <div className="border-b border-line">
+          {scenario.local_setup.length > 0 ? (
+            <>
+              <p className="px-4 pt-4 text-muted">With local telemetry:</p>
+              <List items={scenario.local_setup} />
+            </>
+          ) : (
+            <p className="p-4">None with local telemetry.</p>
+          )}
+          <p className="px-4 pb-4">The rest is needed only if you choose Wazuh telemetry.</p>
+        </div>
       )}
       <div className="space-y-2 border-b border-line p-4">
         <div className="flex justify-between gap-3">

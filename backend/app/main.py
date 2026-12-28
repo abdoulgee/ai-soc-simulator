@@ -30,9 +30,10 @@ from app.database.repositories.audit import AuditRepository
 from app.engine.action_catalog import ActionCatalogue
 from app.engine.actions import create_catalogue
 from app.engine.exercise_store import ExerciseStore
-from app.engine.local_telemetry import FileMonitor
+from app.engine.local_telemetry import FILE_RULE_IDS, SSH_RULE_IDS, FileMonitor, Monitor
 from app.engine.orchestrator import ExerciseOrchestrator
 from app.engine.scenario_registry import ScenarioRegistry
+from app.engine.ssh_monitor import SshMonitor
 from app.services.ai import AiService
 from app.services.correlation import CorrelationService
 from app.services.evaluations import EvaluationService
@@ -48,6 +49,16 @@ logger = logging.getLogger(__name__)
 def _audit(database: Database, event: str) -> None:
     with database.session() as session:
         AuditRepository(session).record(event, version=__version__)
+
+
+def create_monitors(settings: Settings, rules: frozenset[str]) -> list[Monitor]:
+    """Only what the scenario needs is watched."""
+    monitors: list[Monitor] = []
+    if rules & FILE_RULE_IDS:
+        monitors.append(FileMonitor(settings.training_dir))
+    if rules & SSH_RULE_IDS:
+        monitors.append(SshMonitor())
+    return monitors
 
 
 def create_app(
@@ -80,7 +91,7 @@ def create_app(
         app.state.ai_service = ai_service
         store = ExerciseStore(database)
         orchestrator = ExerciseOrchestrator(
-            store, actions, lambda: FileMonitor(settings.training_dir)
+            store, actions, lambda rules: create_monitors(settings, rules)
         )
         app.state.exercise_service = ExerciseService(
             store, orchestrator, scenarios, wazuh_service, ai_service

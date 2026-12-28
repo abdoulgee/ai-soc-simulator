@@ -5,13 +5,14 @@
 ### Added
 
 - **Local telemetry.** The application can detect the activity of an exercise itself, without Wazuh.
-  It watches its own training directory while the exercise runs and only reads. Its alerts are
-  labelled "Local telemetry" everywhere and are never presented as Wazuh alerts.
-- "Unexpected file changes" uses local telemetry by default. Wazuh remains a choice at the start.
+  While the exercise runs, it watches its own training directory, or reads new log entries of the SSH
+  server. It only reads. Its alerts are "Local telemetry" everywhere and are never presented as Wazuh alerts.
+- "Unexpected file changes" and "Suspicious SSH logins" use local telemetry by default. Wazuh remains
+  a choice at the start.
 
 ### Changed
 
-- Four of the five scenarios now work without Wazuh. "Suspicious SSH logins" still needs it.
+- All five scenarios now work without Wazuh. Only the SOC Dashboard still needs it.
 - API: scenarios list their possible `telemetry_sources`, exercises and reports name their
   `telemetry_source`, and each item in `expected_evidence` has `sources` instead of `source`.
 - Database revision 0008. Earlier exercises keep their results.
