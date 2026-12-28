@@ -34,6 +34,8 @@ interface Props {
   saver: DraftSaver;
 }
 
+const count = (number: number, noun: string) => `${number} ${noun}${number === 1 ? "" : "s"}`;
+
 export function Submission({ exerciseId, status, tasks, work, saver }: Props) {
   const [isConfirming, setIsConfirming] = useState(false);
   const submit = useSubmitInvestigation(exerciseId, saver);
@@ -61,7 +63,7 @@ export function Submission({ exerciseId, status, tasks, work, saver }: Props) {
           <div className="px-4 py-3">
             <dt className="text-muted">Evidence and notes</dt>
             <dd className="mt-1">
-              {work.evidence.length} records, {work.notes.length} notes
+              {count(work.evidence.length, "record")}, {count(work.notes.length, "note")}
             </dd>
           </div>
         </dl>

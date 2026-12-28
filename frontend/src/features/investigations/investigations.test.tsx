@@ -71,6 +71,9 @@ test("adds, edits and deletes notes, and keeps an unfinished one", async () => {
   await open(/^Notes/);
   expect(screen.getByLabelText("Note")).toHaveValue("Guessed password");
   await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+  await open(/^Submit/);
+  expect(screen.getByText("0 records, 1 note")).toBeVisible();
+  await open(/^Notes/);
   await userEvent.click(screen.getByRole("button", { name: "Edit" }));
   await userEvent.type(screen.getByLabelText("Note"), "!");
   await userEvent.click(screen.getByRole("button", { name: "Save note" }));
