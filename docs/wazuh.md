@@ -3,6 +3,14 @@
 AI SOC Simulator reads alerts from a Wazuh installation that you set up and manage yourself. It never
 installs, configures or changes Wazuh.
 
+## Do I need the Wazuh server?
+
+Yes, for exercises that use Wazuh. The agent only collects logs. The server applies the rules and
+creates the alerts, and the indexer only stores them. An agent and an indexer without a server
+produce no alerts.
+
+Without Wazuh you can still use scenarios marked "Synthetic telemetry".
+
 ## Which version to install
 
 **Install Wazuh 4.14 (4.14.12 at the time of writing). Do not install Wazuh 5.**
@@ -99,6 +107,9 @@ application never changes your Wazuh settings, so these steps are yours.
 
   The directory exists after the application has started once. Wait for the agent's first scan before
   you start the exercise.
+
+Then open Integrations and choose the agent of this computer under "This computer". An exercise only
+starts while that agent is active.
 
 The third scenario uses synthetic records and needs neither.
 

@@ -17,6 +17,8 @@ function useRefreshConnections() {
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["connections"] }),
       queryClient.invalidateQueries({ queryKey: ["system-info"] }),
+      queryClient.invalidateQueries({ queryKey: ["agents"] }),
+      queryClient.invalidateQueries({ queryKey: ["endpoint"] }),
     ]);
   };
 }
@@ -39,5 +41,29 @@ export function useDeleteConnection(kind: ConnectionKind) {
   return useMutation({
     mutationFn: () => api.deleteConnection(kind),
     onSuccess: useRefreshConnections(),
+  });
+}
+
+export function useAgents(enabled: boolean) {
+  return useQuery({
+    queryKey: ["agents"],
+    queryFn: ({ signal }) => api.agents(signal),
+    enabled,
+  });
+}
+
+/** The Wazuh agent on this computer, or null when none was chosen. */
+export function useEndpoint() {
+  return useQuery({
+    queryKey: ["endpoint"],
+    queryFn: ({ signal }) => api.endpoint(signal),
+  });
+}
+
+export function useChooseEndpoint() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (agentId: string) => api.chooseEndpoint(agentId),
+    onSuccess: (endpoint) => queryClient.setQueryData(["endpoint"], endpoint),
   });
 }

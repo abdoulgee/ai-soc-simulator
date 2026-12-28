@@ -1,6 +1,7 @@
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ConnectionForm } from "@/features/integrations/ConnectionForm";
+import { EndpointPanel } from "@/features/integrations/EndpointPanel";
 import { useConnections } from "@/features/integrations/queries";
 
 export function IntegrationsPage() {
@@ -32,6 +33,7 @@ export function IntegrationsPage() {
                 <ConnectionForm key={kind} kind={kind} saved={data[kind]} />
               ))}
             </div>
+            {data.manager?.check.state === "check_passed" && <EndpointPanel />}
             <p className="text-muted">
               {data.secret_storage === "keyring"
                 ? "Passwords are stored in your desktop keyring."

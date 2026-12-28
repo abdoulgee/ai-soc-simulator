@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/common/Button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Panel } from "@/components/common/Panel";
 import { useStartExercise } from "@/features/exercises/queries";
+import { useEndpoint } from "@/features/integrations/queries";
 import { useSystemStatus } from "@/features/system/queries";
 import type { ApprovalMode, ScenarioDetail } from "@/types/api";
 
@@ -29,7 +31,13 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
   const wazuhIsReady =
     integrations?.wazuh_manager.state === "check_passed" &&
     integrations.wazuh_indexer.state === "check_passed";
-  const isBlocked = scenario.requires_wazuh && !wazuhIsReady;
+  const endpoint = useEndpoint().data?.chosen;
+  let blocker: string | null = null;
+  if (scenario.requires_wazuh && !wazuhIsReady) {
+    blocker = "Both Wazuh connections must pass their check first. See Requirements below.";
+  } else if (scenario.requires_wazuh && !endpoint) {
+    blocker = "Choose the Wazuh agent of this computer first.";
+  }
 
   return (
     <Panel title="Start">
@@ -55,9 +63,17 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
             ))}
           </fieldset>
         )}
-        {isBlocked && (
+        {blocker && (
           <p className="text-muted">
-            Both Wazuh connections must pass their check first. See Requirements below.
+            {blocker}{" "}
+            <Link to="/integrations" className="text-ink underline underline-offset-2">
+              Open Integrations
+            </Link>
+          </p>
+        )}
+        {scenario.requires_wazuh && endpoint && (
+          <p className="text-muted">
+            Monitored by the Wazuh agent <span className="text-ink">{endpoint.name}</span>.
           </p>
         )}
         {start.isError && (
@@ -66,7 +82,7 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
           </p>
         )}
         <Button
-          disabled={isBlocked || start.isPending}
+          disabled={blocker !== null || start.isPending}
           onClick={() =>
             runsActions ? setIsConfirming(true) : start.mutate({ mode, confirmed: false })
           }

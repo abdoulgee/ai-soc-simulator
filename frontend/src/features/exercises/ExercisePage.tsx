@@ -10,6 +10,7 @@ import { StatusIndicator } from "@/components/common/StatusIndicator";
 import { ActionHistory, describeParameters } from "@/features/exercises/ActionHistory";
 import { EXERCISE_VIEWS, isActive } from "@/features/exercises/labels";
 import { useControlExercise, useDecideAction, useExercise } from "@/features/exercises/queries";
+import { RelatedAlerts } from "@/features/exercises/RelatedAlerts";
 import { SyntheticRecords } from "@/features/exercises/SyntheticRecords";
 import { TELEMETRY_MODES } from "@/features/scenarios/labels";
 import { ApiError } from "@/services/api-client";
@@ -124,19 +125,7 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
         {exercise.synthetic_records.length > 0 && (
           <SyntheticRecords records={exercise.synthetic_records} />
         )}
-        {usesWazuh && (
-          <Panel title="Wazuh telemetry">
-            <div className="space-y-2 p-4">
-              <p>
-                Look for the alerts of this exercise on the SOC Dashboard. Wazuh can need a few
-                minutes to report them.
-              </p>
-              <Link to="/soc" className="inline-block underline underline-offset-2">
-                Open SOC Dashboard
-              </Link>
-            </div>
-          </Panel>
-        )}
+        {usesWazuh && started && <RelatedAlerts exerciseId={exercise.id} />}
         {planned > 0 && (
           <details className="rounded border border-line bg-card">
             <summary className="cursor-pointer px-4 py-2.5 font-medium">
@@ -162,7 +151,6 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
                   {
                     term: "Actions",
                     value: `${completed} of ${planned} completed`,
-                    mono: true,
                   },
                   {
                     term: "Approval",

@@ -22,12 +22,14 @@ function Details({ alert, onFilter }: { alert: AlertDetail; onFilter: Props["onF
   const { rule, agent } = alert;
   return (
     <div className="space-y-5 p-4">
-      <div className="flex flex-wrap gap-2">
-        {rule.id && <Button onClick={() => onFilter({ rule: rule.id ?? "" })}>Same rule</Button>}
-        {agent.id && (
-          <Button onClick={() => onFilter({ agent: agent.id ?? "" })}>Same agent</Button>
-        )}
-      </div>
+      {onFilter && (
+        <div className="flex flex-wrap gap-2">
+          {rule.id && <Button onClick={() => onFilter({ rule: rule.id ?? "" })}>Same rule</Button>}
+          {agent.id && (
+            <Button onClick={() => onFilter({ agent: agent.id ?? "" })}>Same agent</Button>
+          )}
+        </div>
+      )}
       <section>
         <h3 className="mb-2 font-medium">Event</h3>
         <div className="rounded border border-line">
@@ -78,12 +80,15 @@ function Details({ alert, onFilter }: { alert: AlertDetail; onFilter: Props["onF
 
 interface Props {
   alert: Alert;
+  /** The full alert, when it is already known. */
+  stored?: AlertDetail;
   onClose: () => void;
-  onFilter: (changes: Partial<AlertFilters>) => void;
+  /** Offered only where alerts can be filtered. */
+  onFilter?: (changes: Partial<AlertFilters>) => void;
 }
 
-export function AlertDetailPanel({ alert, onClose, onFilter }: Props) {
-  const detail = useAlert(alert.index, alert.document_id);
+export function AlertDetailPanel({ alert, stored, onClose, onFilter }: Props) {
+  const detail = useAlert(alert.index, alert.document_id, stored);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);

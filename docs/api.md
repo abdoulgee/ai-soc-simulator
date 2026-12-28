@@ -11,6 +11,8 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `PUT /wazuh/connections/{kind}` | Save the `manager` or `indexer` connection. Leave out `password` or `certificate_pem` to keep the saved one. |
 | `DELETE /wazuh/connections/{kind}` | Delete the connection and its password. |
 | `POST /wazuh/connections/{kind}/test` | Check the saved connection. A failed check returns 200 with `state: "check_failed"`. |
+| `GET /wazuh/agents` | Agents known to the Manager. `has_local_name` is a hint that the agent has this computer's host name. |
+| `GET /wazuh/endpoint`, `PUT /wazuh/endpoint` | The agent of this computer. Choose it with `agent_id`. |
 | `GET /wazuh/alerts` | Search alerts. Requires `start` and `end` with a time zone. Optional: `severity`, `rule_id`, `agent`, `text`, `sort`, `order`, `offset`, `limit` (up to 100). |
 | `GET /wazuh/alerts/{index}/{document_id}` | One alert with its unmodified source document in `raw`. |
 | `GET /scenarios` | Scenario summaries, and files that were rejected with the reasons. |
@@ -19,13 +21,16 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `GET /exercises` | Recent exercises, newest first. |
 | `POST /exercises` | Create an exercise from `scenario_id`. `approval_mode` is `automatic` (default) or `manual`. Nothing runs yet. |
 | `GET /exercises/{id}` | Status, simulation actions and synthetic records. Poll it while the exercise is active. |
-| `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true` and two passed Wazuh checks. |
+| `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true`, two passed Wazuh checks and an active agent on this computer. |
 | `POST /exercises/{id}/pause`, `/resume` | Hold and continue. A running action finishes first. |
 | `POST /exercises/{id}/stop` | Cancel the current action, clean up and end. Discards an exercise that has not started. |
 | `POST /exercises/{id}/actions/{action_id}/approve`, `/reject` | Decide on the action that is waiting. |
+| `GET /exercises/{id}/alerts` | Related Wazuh alerts found so far, with `confidence` and `reasons`. |
+| `POST /exercises/{id}/alerts/refresh` | Search the Indexer again. Alerts found earlier are kept. |
 
-Exercise requests that do not fit the current state return 409: `invalid_state`, `exercise_active` or
-`wazuh_not_ready`. A missing confirmation returns 422 with `confirmation_required`.
+Exercise requests that do not fit the current state return 409: `invalid_state`, `exercise_active`,
+`wazuh_not_ready`, `endpoint_not_chosen`, `endpoint_changed`, `endpoint_not_active` or
+`no_wazuh_telemetry`. A missing confirmation returns 422 with `confirmation_required`.
 
 Searches reach the first 10,000 matches. Failures from Wazuh return 502 with one of these codes:
 `connection_refused`, `connection_failed`, `host_not_found`, `timeout`, `tls_error`,

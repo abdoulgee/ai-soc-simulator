@@ -66,7 +66,8 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 2, Wazuh integration:** implemented for Wazuh 4.x and tested against a simulated server. It has **not been verified against a real Wazuh installation yet**.
 - **Phase 3, scenarios:** complete. Three built-in scenarios.
 - **Phase 4, simulation engine:** implemented. Exercises can be started, paused and stopped. The actions were tested with a private SSH server and temporary folders, **not yet with a real Wazuh agent**.
-- Alert correlation, investigations and scoring are **not implemented yet**, and the application says so in those sections.
+- **Phase 5, alert correlation:** implemented and tested against a simulated server, **not yet with real alerts**.
+- Investigations and scoring are **not implemented yet**, and the application says so in those sections.
 
 ## Getting Started
 
