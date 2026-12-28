@@ -121,6 +121,7 @@ class Exercise(Base):
         order_by="SimulationAction.sequence", cascade="all, delete-orphan"
     )
     investigation: Mapped["Investigation | None"] = relationship(cascade="all, delete-orphan")
+    evaluation: Mapped["Evaluation | None"] = relationship(cascade="all, delete-orphan")
 
 
 class SimulationAction(Base):
@@ -176,3 +177,17 @@ class Investigation(Base):
     affected_systems: Mapped[str] = mapped_column(String(500))
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
     submitted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class Evaluation(Base):
+    """The score of a submitted investigation. Written once and never changed."""
+
+    __tablename__ = "evaluations"
+
+    exercise_id: Mapped[str] = mapped_column(
+        ForeignKey("exercises.id", ondelete="CASCADE"), primary_key=True
+    )
+    score: Mapped[int]
+    rules_version: Mapped[int]
+    result: Mapped[dict[str, Any]] = mapped_column(JSON)
+    evaluated_at: Mapped[datetime] = mapped_column(UtcDateTime)

@@ -29,12 +29,13 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `POST /exercises/{id}/alerts/refresh` | Search the Indexer again. Alerts found earlier are kept. |
 | `GET /exercises/{id}/investigation` | The analyst's work and the questions, without the correct answers. |
 | `PUT /exercises/{id}/investigation` | Save the whole draft. `revision` must be the latest one. |
-| `POST /exercises/{id}/investigation/submit` | Submit that `revision`. Final. |
+| `POST /exercises/{id}/investigation/submit` | Submit that `revision`. Final. The work is scored in the same step. |
+| `GET /exercises/{id}/evaluation` | Score, findings, correct answers and recommendations. Only after submission. |
 
 Exercise requests that do not fit the current state return 409: `invalid_state`, `exercise_active`,
 `wazuh_not_ready`, `endpoint_not_chosen`, `endpoint_changed`, `endpoint_not_active`,
-`no_wazuh_telemetry`, `revision_conflict`, `already_submitted`, `simulation_not_finished` or
-`empty_investigation`. A missing confirmation returns 422 with `confirmation_required`.
+`no_wazuh_telemetry`, `revision_conflict`, `already_submitted`, `simulation_not_finished`,
+`empty_investigation` or `not_submitted`. A missing confirmation returns 422 with `confirmation_required`.
 
 Searches reach the first 10,000 matches. Failures from Wazuh return 502 with one of these codes:
 `connection_refused`, `connection_failed`, `host_not_found`, `timeout`, `tls_error`,

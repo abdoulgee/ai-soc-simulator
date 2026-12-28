@@ -13,11 +13,13 @@ export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
         <caption className="sr-only">Exercises, newest first</caption>
         <thead className="border-b border-line text-muted">
           <tr>
-            {["Scenario", "Simulation", "Investigation", "Started", "Ended"].map((label) => (
-              <th key={label} scope="col" className="px-4 py-2 font-normal">
-                {label}
-              </th>
-            ))}
+            {["Scenario", "Simulation", "Investigation", "Score", "Started", "Ended"].map(
+              (label) => (
+                <th key={label} scope="col" className="px-4 py-2 font-normal">
+                  {label}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -37,6 +39,9 @@ export function ExerciseTable({ exercises }: { exercises: ExerciseSummary[] }) {
                 ) : (
                   "–"
                 )}
+              </td>
+              <td className={`${CELL} whitespace-nowrap`}>
+                {exercise.score === null ? "–" : `${exercise.score} of 100`}
               </td>
               {[exercise.started_at, exercise.ended_at].map((time, index) => (
                 <td key={index} className={`${CELL} font-mono text-[13px] whitespace-nowrap`}>

@@ -10,6 +10,7 @@ import { Findings, isAnswered } from "@/features/investigations/Findings";
 import { MarkedEvidence } from "@/features/investigations/MarkedEvidence";
 import { EMPTY_EDITOR, type NoteEditor, Notes } from "@/features/investigations/Notes";
 import { useDraft, useInvestigation } from "@/features/investigations/queries";
+import { Results } from "@/features/investigations/Results";
 import { Submission } from "@/features/investigations/Submission";
 import { ApiError } from "@/services/api-client";
 import type { ExerciseDetail, Investigation } from "@/types/api";
@@ -56,8 +57,10 @@ function SaveStatus({ state, error, onRetry, onReload }: SaveStatusProps) {
   );
 }
 
-const VIEWS = ["evidence", "notes", "findings", "submit"] as const;
-type View = (typeof VIEWS)[number];
+type View = "results" | "evidence" | "notes" | "findings" | "submit";
+
+const OPEN_VIEWS: View[] = ["evidence", "notes", "findings", "submit"];
+const SUBMITTED_VIEWS: View[] = ["results", "evidence", "notes", "findings"];
 
 interface LoadedProps {
   exercise: ExerciseDetail;
@@ -70,10 +73,11 @@ function Loaded({ exercise, initial, onReload }: LoadedProps) {
   const { saver, work, state, error } = useDraft(exercise.id, initial);
   const [editor, setEditor] = useState<NoteEditor>(EMPTY_EDITOR);
   const [params] = useSearchParams();
-  const requested = params.get("view") as View;
-  const view = VIEWS.includes(requested) ? requested : "evidence";
-
   const isLocked = initial.status === "submitted";
+  const views = isLocked ? SUBMITTED_VIEWS : OPEN_VIEWS;
+  const requested = params.get("view") as View;
+  const view = views.includes(requested) ? requested : views[0];
+
   const marks: EvidenceMarks = {
     isLocked,
     isMarked: (source, id) =>
@@ -87,17 +91,18 @@ function Loaded({ exercise, initial, onReload }: LoadedProps) {
   };
   const answered = initial.tasks.filter((task) => isAnswered(work.answers[task.id])).length;
   const labels: Record<View, string> = {
+    results: "Results",
     evidence: `Evidence (${work.evidence.length})`,
     notes: `Notes (${work.notes.length})`,
     findings: `Findings (${answered} of ${initial.tasks.length})`,
-    submit: isLocked ? "Submitted" : "Submit",
+    submit: "Submit",
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line">
         <nav aria-label="Investigation" className="flex flex-wrap gap-x-5">
-          {VIEWS.map((item) => (
+          {views.map((item) => (
             <Link
               key={item}
               to={{ search: `?view=${item}` }}
@@ -120,6 +125,9 @@ function Loaded({ exercise, initial, onReload }: LoadedProps) {
         )}
       </div>
 
+      {view === "results" && initial.submitted_at && (
+        <Results exerciseId={exercise.id} submittedAt={initial.submitted_at} />
+      )}
       {view === "evidence" && (
         <>
           <Telemetry exercise={exercise} marks={marks} />
@@ -166,7 +174,6 @@ function Loaded({ exercise, initial, onReload }: LoadedProps) {
           tasks={initial.tasks}
           work={work}
           saver={saver}
-          submittedAt={initial.submitted_at}
         />
       )}
     </div>

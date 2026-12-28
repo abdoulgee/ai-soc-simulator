@@ -11,6 +11,7 @@ import type {
   Endpoint,
   ErrorBody,
   ErrorDetail,
+  Evaluation,
   ExerciseAlerts,
   ExerciseCommand,
   ExerciseDetail,
@@ -188,6 +189,8 @@ export const api = {
       method: "POST",
       body: { revision },
     }),
+  evaluation: (id: string, signal?: AbortSignal) =>
+    request<Evaluation>(`/exercises/${encodeURIComponent(id)}/evaluation`, { signal }),
   decideAction: (id: string, actionId: number, decision: "approve" | "reject") =>
     request<ExerciseDetail>(
       `/exercises/${encodeURIComponent(id)}/actions/${actionId}/${decision}`,

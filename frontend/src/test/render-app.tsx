@@ -12,6 +12,7 @@ import type {
   ConnectionInput,
   ConnectionKind,
   Endpoint,
+  Evaluation,
   ExerciseAlerts,
   ExerciseDetail,
   Health,
@@ -117,6 +118,7 @@ export function makeExercise(changes: Partial<ExerciseDetail> = {}): ExerciseDet
     ended_at: null,
     end_message: null,
     investigation_status: "none",
+    score: null,
     description: "A description.",
     telemetry_mode: "native",
     approval_mode: "automatic",
@@ -168,6 +170,25 @@ export function makeInvestigation(changes: Partial<Investigation> = {}): Investi
   };
 }
 
+export function makeEvaluation(changes: Partial<Evaluation> = {}): Evaluation {
+  return {
+    rules_version: 1,
+    score: 100,
+    level: "excellent",
+    level_is_limited: false,
+    findings_points: 100,
+    summary: "Somebody guessed a password.",
+    categories: [{ category: "threat_identification", points: 100, possible: 100 }],
+    findings: [],
+    penalties: [],
+    coverage: [],
+    other_marked_records: 0,
+    recommendations: [],
+    evaluated_at: "2026-01-01T01:00:00Z",
+    ...changes,
+  };
+}
+
 interface Reply {
   status: number;
   body: unknown;
@@ -198,6 +219,7 @@ export const backend = {
   exercises: [] as ExerciseDetail[],
   exerciseAlerts: makeExerciseAlerts(),
   investigation: makeInvestigation(),
+  evaluation: makeEvaluation(),
   agents: [] as Agent[],
   endpoint: null as Endpoint["chosen"],
   /** Replies that replace the normal one, by "METHOD /path" prefix. */
@@ -223,6 +245,7 @@ export function resetBackend() {
     exercises: [],
     exerciseAlerts: makeExerciseAlerts(),
     investigation: makeInvestigation(),
+    evaluation: makeEvaluation(),
     agents: [],
     endpoint: null,
     overrides: {},
@@ -365,6 +388,7 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     if (!exercise) return NOT_FOUND;
     if (!command) return ok(exercise);
     if (command.startsWith("investigation")) return handleInvestigation(method, command, body);
+    if (command === "evaluation") return ok(backend.evaluation);
     if (command.startsWith("alerts")) return ok(backend.exerciseAlerts);
     const changes: Record<string, Partial<ExerciseDetail>> = {
       start: { status: "running", started_at: "2026-01-01T00:00:00Z" },

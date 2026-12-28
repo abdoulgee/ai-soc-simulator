@@ -58,8 +58,22 @@ Each criterion is one of three types. Their points must add up to exactly 100.
 - `evidence`: the analyst links at least `minimum` records that match an `evidence_id`.
 - `text`: the analyst writes at least `minimum_words`. The content is not judged.
 
-Penalties subtract points for harmful wrong choices. Everything in the rubric, all rule IDs and all
-synthetic records stay hidden until an exercise needs them.
+Penalties subtract points for harmful wrong choices.
+
+The scoring rules are in `backend/app/engine/scoring.py`:
+
+- A criterion earns all of its points or none.
+- The score is the sum of the criteria minus the penalties, and never below 0. Category scores show the
+  criteria only; penalties are listed separately.
+- Records marked outside the expected evidence are counted in the results, but cost nothing.
+- Levels: excellent from 90, good from 75, developing from 50, otherwise beginning.
+- `importance` does not change points. When a `critical` criterion is not met, the level is at most
+  developing. `required` and `optional` are information for authors.
+- If fewer matching alerts arrived than `minimum`, the points are still lost, and the results say why.
+
+Everything in the rubric, all rule IDs and all
+synthetic records stay hidden until an exercise
+needs them. The correct answers appear only after the submission.
 
 ## Rules
 

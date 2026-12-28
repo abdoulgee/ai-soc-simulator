@@ -31,7 +31,7 @@ scripts/               setup, start, dev, check
 ```
 
 Tables: `settings` (non-secret values only), `audit_logs`, `wazuh_connections`, `exercises`,
-`simulation_actions`, `exercise_alerts` and `investigations`. Each later phase adds its own tables.
+`simulation_actions`, `exercise_alerts`, `investigations` and `evaluations`. Each later phase adds its own tables.
 
 ## How an exercise runs
 
@@ -81,7 +81,19 @@ after the last change and when the page is left. Every save names the revision i
 backend refuses an outdated revision, so two windows cannot overwrite each other.
 
 Submitting is final and needs a simulation that finished normally. Only alerts and records of the
-same exercise can be marked as evidence. The API still does not reveal the ground truth.
+same exercise can be marked as evidence. The investigation endpoint
+never reveals the ground truth.
+
+## How an investigation is scored
+
+`engine/scoring.py` is a pure function of the scenario copy, the answers, the marked records and the
+records of the exercise. It uses no clock, randomness, database or AI, so equal input gives an equal
+result. Submitting and scoring happen in one transaction. The complete result is stored once in
+`evaluations`, with the version of the scoring rules, and is never calculated again. Investigations
+submitted before scoring existed are scored when their results are first opened.
+
+`GET /exercises/{id}/evaluation` is the only endpoint that reveals the ground truth, and it refuses to
+answer before the submission. AI explanations (Phase 8) may read a result but must never write one.
 
 ## Decisions
 
@@ -113,7 +125,7 @@ same exercise can be marked as evidence. The API still does not reveal the groun
   and options; only a strictly checked user name varies. File handlers accept a name, never a path,
   and refuse symbolic links and existing files.
 - **No `draft` state.** Creating an exercise already checks everything, so it begins as `ready`.
-- **`completed` describes the simulation.** The investigation gets its own state in Phase 6.
+- **`completed` describes the simulation.** The investigation has its own state.
 - **One exercise at a time.** Activity from two exercises could not be told apart in Wazuh.
 - **Pausing stops the clock** for the time limit.
 - **The user chooses the local agent.** A matching host name is only suggested, because names are not

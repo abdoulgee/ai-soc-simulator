@@ -33,13 +33,15 @@ class ExerciseSummary(BaseModel):
     ended_at: datetime | None
     end_message: str | None
     investigation_status: InvestigationStatus
+    score: int | None  # null until the investigation is submitted and scored
 
     @classmethod
     def from_exercise(cls, exercise: Exercise) -> Self:
-        names = ExerciseSummary.model_fields.keys() - {"investigation_status"}
+        names = ExerciseSummary.model_fields.keys() - {"investigation_status", "score"}
         return cls(
             **{name: getattr(exercise, name) for name in names},
             investigation_status=investigation_status(exercise),
+            score=exercise.evaluation.score if exercise.evaluation else None,
         )
 
 
@@ -117,11 +119,11 @@ class ExerciseDetail(ExerciseSummary):
             approval_mode="manual" if exercise.approval_mode == "manual" else "automatic",
             planned_actions=len(scenario.action_plan),
             actions=actions,
-            synthetic_records=_records(scenario, exercise.started_at),
+            synthetic_records=synthetic_records(scenario, exercise.started_at),
         )
 
 
-def _records(scenario: Scenario, started_at: datetime | None) -> list[SyntheticRecord]:
+def synthetic_records(scenario: Scenario, started_at: datetime | None) -> list[SyntheticRecord]:
     """The records describe a past incident, so the last one ends when the exercise starts."""
     if started_at is None or not scenario.synthetic_events:
         return []

@@ -5,6 +5,7 @@ import {
   backend,
   lastRequest,
   makeAlert,
+  makeEvaluation,
   makeExercise,
   makeExerciseAlerts,
   makeInvestigation,
@@ -90,6 +91,7 @@ test("answers questions, then submits what is on the screen", async () => {
   expect(lastRequest("POST", `${PATH}/submit`)).toBeUndefined();
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Submit" }));
   expect(await screen.findByText(/Your work can no longer be changed/)).toBeVisible();
+  expect(screen.getByText("100 of 100", { selector: "p" })).toBeVisible();
   // The last change was saved first, and exactly that revision was submitted.
   expect(saved()?.answers).toEqual({ cause: ["attack"] });
   expect(lastRequest("POST", `${PATH}/submit`)?.body).toEqual({ revision: 1 });
@@ -144,10 +146,105 @@ test("records stay readable when the investigation cannot be loaded", async () =
 
 test("lists only started exercises", async () => {
   backend.exercises = [
-    makeExercise({ investigation_status: "submitted" }),
+    makeExercise({ investigation_status: "submitted", score: 85 }),
     makeExercise({ id: "ex-2", scenario_name: "Unused", status: "ready", started_at: null }),
   ];
   renderApp("/investigations");
   expect(await screen.findByText("Submitted")).toBeVisible();
+  expect(screen.getByText("85 of 100")).toBeVisible();
   expect(screen.queryByText("Unused")).not.toBeInTheDocument();
+});
+
+const submitted = () =>
+  makeInvestigation({ status: "submitted", revision: 1, submitted_at: "2026-01-01T01:00:00Z" });
+
+test("a submitted investigation opens with its results", async () => {
+  backend.investigation = submitted();
+  const finding = {
+    category: "threat_identification" as const,
+    importance: "critical" as const,
+    note: null,
+    explanation: "Because of the log.",
+  };
+  backend.evaluation = makeEvaluation({
+    score: 45,
+    level: "beginning",
+    level_is_limited: true,
+    findings_points: 50,
+    findings: [
+      {
+        ...finding,
+        id: "a",
+        outcome: "incorrect",
+        points: 0,
+        possible: 50,
+        question: "What was the cause?",
+        given: ["A mistake"],
+        expected: ["An attack"],
+      },
+      {
+        ...finding,
+        id: "b",
+        outcome: "correct",
+        points: 50,
+        possible: 50,
+        question: "Login records",
+        given: ["2 matching records marked"],
+        expected: ["At least 1 matching record marked"],
+      },
+    ],
+    penalties: [{ question: "Respond", answer: "Delete the logs", points: 5, reason: "Harmful." }],
+    coverage: [
+      {
+        description: "Login records",
+        records: ["syn-01", "syn-02"].map((id) => ({
+          source: "synthetic",
+          id,
+          label: `Record ${id}`,
+          time: "2026-01-01T00:00:00Z",
+          is_marked: id === "syn-01",
+        })),
+      },
+    ],
+    other_marked_records: 1,
+    recommendations: [
+      { category: "threat_identification", lost_points: 50, text: "Test your first idea." },
+    ],
+  });
+  renderApp("/exercises/ex-1");
+  expect(await screen.findByText("45 of 100")).toBeVisible();
+  expect(screen.getByText(/A critical finding was not correct/)).toBeVisible();
+  expect(screen.getByText("Somebody guessed a password.")).toBeVisible();
+  const wrong = screen.getByRole("region", { name: "Incorrect conclusions" });
+  for (const text of ["A mistake", "An attack", "Delete the logs", "−5"]) {
+    expect(within(wrong).getByText(text)).toBeVisible();
+  }
+  expect(screen.getByRole("region", { name: "Correct findings" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Missed findings" })).not.toBeInTheDocument();
+  expect(screen.getByText("1 of 2 marked")).toBeVisible();
+  expect(screen.getByText("Record syn-02")).toBeInTheDocument();
+  expect(screen.getByText("Test your first idea.")).toBeVisible();
+  await open(/Review your answers/);
+  expect(screen.getByLabelText("An attack")).toBeDisabled();
+});
+
+test("results are not requested or offered before submission", async () => {
+  renderApp("/exercises/ex-1?view=results");
+  await screen.findByLabelText(/Mark as evidence: Record syn-01/);
+  expect(screen.queryByRole("link", { name: "Results" })).not.toBeInTheDocument();
+  expect(lastRequest("GET", "/exercises/ex-1/evaluation")).toBeUndefined();
+});
+
+test("the work stays readable when the results cannot be loaded", async () => {
+  backend.investigation = submitted();
+  backend.overrides["GET /exercises/ex-1/evaluation"] = {
+    status: 500,
+    body: { error: { code: "internal_error", message: "Broken.", request_id: null, details: [] } },
+  };
+  renderApp("/exercises/ex-1");
+  expect(
+    await screen.findByText("Your results could not be loaded", {}, { timeout: 5_000 }),
+  ).toBeVisible();
+  await open(/^Evidence/);
+  expect(screen.getByText("Record syn-01")).toBeVisible();
 });
