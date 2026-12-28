@@ -36,6 +36,7 @@ from app.services.correlation import CorrelationService
 from app.services.evaluations import EvaluationService
 from app.services.exercises import ExerciseService
 from app.services.investigations import InvestigationService
+from app.services.reports import ReportService
 from app.services.system import SystemService
 from app.services.wazuh import WazuhService
 
@@ -75,6 +76,7 @@ def create_app(
         )
         app.state.correlation_service = CorrelationService(store, actions, wazuh_service)
         app.state.investigation_service = InvestigationService(database)
+        app.state.report_service = ReportService(database, evaluations, actions)
         app.state.wazuh_service = wazuh_service
         app.state.system_service = SystemService(
             settings, database, wazuh_service, ai_service, utc_now()

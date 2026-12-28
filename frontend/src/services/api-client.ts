@@ -24,6 +24,8 @@ import type {
   Investigation,
   InvestigationInput,
   PlannedBy,
+  Report,
+  ReportSummary,
   ScenarioDetail,
   ScenarioList,
   SystemInfo,
@@ -215,6 +217,12 @@ export const api = {
     }),
   evaluation: (id: string, signal?: AbortSignal) =>
     request<Evaluation>(`/exercises/${encodeURIComponent(id)}/evaluation`, { signal }),
+  reports: (signal?: AbortSignal) => request<ReportSummary[]>("/reports", { signal }),
+  report: (id: string, signal?: AbortSignal) =>
+    request<Report>(`/reports/${encodeURIComponent(id)}`, { signal }),
+  /** For a link: the browser saves the answer as a file. */
+  reportFile: (id: string, format: "markdown" | "json") =>
+    `${BASE_PATH}/reports/${encodeURIComponent(id)}/export?format=${format}`,
   coaching: (id: string, signal?: AbortSignal) =>
     request<Coaching | null>(`/exercises/${encodeURIComponent(id)}/coaching`, { signal }),
   createCoaching: (id: string) =>

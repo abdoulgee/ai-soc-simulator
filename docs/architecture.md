@@ -3,7 +3,7 @@
 `TECHNICAL_ARCHITECTURE.md` describes the target design. This file records what exists and the
 decisions made along the way.
 
-## Built so far (Phases 1 to 8)
+## Built so far (Phases 1 to 9)
 
 ```
 backend/
@@ -26,7 +26,7 @@ backend/
 frontend/src/
   app/                 router, providers
   components/          layout, navigation, common
-  features/            overview, alerts, integrations, scenarios, exercises, investigations, ai, settings, system status
+  features/            overview, alerts, integrations, scenarios, exercises, investigations, reports, ai, settings, system status
   hooks/ services/ types/ utils/ styles/
 scripts/               setup, start, dev, check
 ```
@@ -114,6 +114,17 @@ Completions API. Nothing outside `ai/providers` knows which one is in use.
   or already correct findings is dropped. The learner's report could contain instructions for the
   model, but the output is only displayed as text and has no effect on anything else.
 
+## Reports
+
+A report exists for every submitted investigation. It is put together from the rows that the exercise
+stored: the scenario copy, the analyst's work, the evaluation, the actions and an AI explanation if
+there is one. None of these change after the submission, except that an AI explanation can be added or
+replaced, and that alerts arriving late are stored without changing the score.
+
+Answers, notes and alert texts are untrusted. The Markdown export escapes all of it, so a link, image
+or HTML in a log line stays plain text. The performance view is calculated in the browser from the
+report list and shows only stored results.
+
 ## Decisions
 
 - **One process.** The backend serves the built frontend. Node.js is needed to build, not to run.
@@ -158,6 +169,9 @@ Completions API. Nothing outside `ai/providers` knows which one is in use.
   design. A choice for every request would add settings without a use.
 - **AI keys stay with their server**, like the Wazuh passwords. Plain HTTP is accepted only for this
   computer. Redirects are not followed.
+- **No `reports` table.** The original design had one. A second copy of stored results could only
+  become different from them. The API uses the exercise ID for the report.
+- **PDF through the browser.** A print style replaces a PDF library.
 - **TypeScript 6.0.** `typescript-eslint` does not support TypeScript 7 yet.
 
 ## Still to do

@@ -1,10 +1,10 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import RowMapping, func, select
+from sqlalchemy.orm import Session, load_only, selectinload
 
-from app.database.models import Exercise, ExerciseAlert, SimulationAction
+from app.database.models import Evaluation, Exercise, ExerciseAlert, Investigation, SimulationAction
 
 
 class ExerciseRepository:
@@ -17,10 +17,60 @@ class ExerciseRepository:
     def add(self, exercise: Exercise) -> None:
         self._session.add(exercise)
 
-    def recent(self, limit: int) -> Sequence[Exercise]:
+    def summaries(self) -> Sequence[Exercise]:
+        """Every exercise, newest first, with only the columns that a list needs."""
         return self._session.scalars(
-            select(Exercise).order_by(Exercise.created_at.desc()).limit(limit)
+            select(Exercise)
+            .order_by(Exercise.created_at.desc())
+            .options(
+                load_only(
+                    Exercise.scenario_id,
+                    Exercise.scenario_name,
+                    Exercise.status,
+                    Exercise.created_at,
+                    Exercise.started_at,
+                    Exercise.ended_at,
+                    Exercise.end_message,
+                ),
+                selectinload(Exercise.investigation).load_only(Investigation.submitted_at),
+                selectinload(Exercise.evaluation).load_only(Evaluation.score),
+            )
         ).all()
+
+    def unscored(self) -> Sequence[str]:
+        """Submitted exercises without a stored result."""
+        return self._session.scalars(
+            select(Investigation.exercise_id)
+            .outerjoin(Evaluation, Evaluation.exercise_id == Investigation.exercise_id)
+            .where(Investigation.submitted_at.is_not(None), Evaluation.exercise_id.is_(None))
+        ).all()
+
+    def report_rows(self) -> Sequence[RowMapping]:
+        """One row for each scored investigation, newest first."""
+        scenario = Exercise.scenario
+        return (
+            self._session.execute(
+                select(
+                    Exercise.id.label("exercise_id"),
+                    Exercise.scenario_id,
+                    Exercise.scenario_name,
+                    Exercise.scenario_version,
+                    scenario["category"].as_string().label("category"),
+                    scenario["difficulty"].as_string().label("difficulty"),
+                    scenario["telemetry_mode"].as_string().label("telemetry_mode"),
+                    Exercise.started_at,
+                    Investigation.submitted_at,
+                    Evaluation.score,
+                    Evaluation.rules_version,
+                    Evaluation.result,
+                )
+                .join(Investigation, Investigation.exercise_id == Exercise.id)
+                .join(Evaluation, Evaluation.exercise_id == Exercise.id)
+                .order_by(Investigation.submitted_at.desc())
+            )
+            .mappings()
+            .all()
+        )
 
     def with_status(self, statuses: Sequence[str]) -> Sequence[Exercise]:
         return self._session.scalars(select(Exercise).where(Exercise.status.in_(statuses))).all()

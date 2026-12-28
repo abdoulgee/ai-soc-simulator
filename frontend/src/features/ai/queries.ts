@@ -65,6 +65,9 @@ export function useCreateCoaching(exerciseId: string) {
   return useMutation({
     mutationKey: coachingKey(exerciseId),
     mutationFn: () => api.createCoaching(exerciseId),
-    onSuccess: (coaching) => client.setQueryData(coachingKey(exerciseId), coaching),
+    onSuccess: (coaching) => {
+      client.setQueryData(coachingKey(exerciseId), coaching);
+      void client.invalidateQueries({ queryKey: ["reports", exerciseId] });
+    },
   });
 }

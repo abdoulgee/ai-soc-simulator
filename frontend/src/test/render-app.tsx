@@ -21,6 +21,8 @@ import type {
   Health,
   Investigation,
   InvestigationInput,
+  Report,
+  ReportSummary,
   ScenarioDetail,
   ScenarioList,
   Severity,
@@ -195,6 +197,40 @@ export function makeEvaluation(changes: Partial<Evaluation> = {}): Evaluation {
   };
 }
 
+export function makeReport(changes: Partial<Report> = {}): Report {
+  const evaluation = changes.evaluation ?? makeEvaluation();
+  return {
+    exercise_id: "ex-1",
+    scenario_id: "ssh",
+    scenario_name: "SSH test scenario",
+    scenario_version: 1,
+    category: "authentication",
+    difficulty: "beginner",
+    telemetry_mode: "synthetic",
+    started_at: "2026-01-01T00:00:00Z",
+    submitted_at: "2026-01-01T00:20:05Z",
+    duration_seconds: 1205,
+    score: evaluation.score,
+    level: evaluation.level,
+    rules_version: 1,
+    categories: evaluation.categories,
+    scenario_description: "A description.",
+    simulation_ended_at: "2026-01-01T00:01:00Z",
+    approval_mode: "automatic",
+    planned_by: "scenario",
+    plan_summary: null,
+    agent_name: null,
+    evaluation,
+    answers: [],
+    affected_systems: "",
+    evidence: [],
+    notes: [],
+    actions: [],
+    ai_explanation: null,
+    ...changes,
+  };
+}
+
 export function makeAiProvider(changes: Partial<AiProvider> = {}): AiProvider {
   return {
     kind: "openai_compatible",
@@ -257,6 +293,8 @@ export const backend = {
   evaluation: makeEvaluation(),
   agents: [] as Agent[],
   endpoint: null as Endpoint["chosen"],
+  /** Newest first. */
+  reports: [] as Report[],
   ai: null as AiProvider | null,
   coaching: null as Coaching | null,
   newCoaching: makeCoaching(),
@@ -286,6 +324,7 @@ export function resetBackend() {
     evaluation: makeEvaluation(),
     agents: [],
     endpoint: null,
+    reports: [],
     ai: null,
     coaching: null,
     newCoaching: makeCoaching(),
@@ -482,6 +521,11 @@ function handle(method: string, path: string, query: URLSearchParams, body: unkn
     const changed = { ...exercise, ...changes[command] };
     backend.exercises = backend.exercises.map((item) => (item === exercise ? changed : item));
     return ok(changed);
+  }
+  if (path === "/reports") return ok(backend.reports satisfies ReportSummary[]);
+  if (path.startsWith("/reports/")) {
+    const report = backend.reports.find((item) => path === `/reports/${item.exercise_id}`);
+    return report ? ok(report) : NOT_FOUND;
   }
   if (path === "/scenarios") {
     return ok({

@@ -47,7 +47,7 @@ def store_evaluation(session: Session, exercise: Exercise, investigation: Invest
         Scenario.model_validate(exercise.scenario),
         cast(dict[str, list[str] | str], investigation.answers),
         {(link["source"], link["id"]) for link in investigation.evidence},
-        _records(session, exercise),
+        exercise_records(session, exercise),
     )
     row = Row(
         score=result.score,
@@ -66,7 +66,7 @@ def store_evaluation(session: Session, exercise: Exercise, investigation: Invest
     return row
 
 
-def _records(session: Session, exercise: Exercise) -> list[Record]:
+def exercise_records(session: Session, exercise: Exercise) -> list[Record]:
     scenario = Scenario.model_validate(exercise.scenario)
     records = [
         Record("synthetic", record.id, record.title, record.timestamp)

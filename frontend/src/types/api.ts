@@ -393,3 +393,46 @@ export interface Evaluation {
   recommendations: { category: ScoreCategory; lost_points: number; text: string }[];
   evaluated_at: string;
 }
+
+export interface ReportSummary {
+  exercise_id: string;
+  scenario_id: string;
+  scenario_name: string;
+  scenario_version: number;
+  category: ScenarioCategory;
+  difficulty: Difficulty;
+  telemetry_mode: TelemetryMode;
+  started_at: string;
+  submitted_at: string;
+  /** From the start of the exercise to the submission. */
+  duration_seconds: number;
+  score: number;
+  level: PerformanceLevel;
+  rules_version: number;
+  categories: Evaluation["categories"];
+}
+
+export interface Report extends ReportSummary {
+  scenario_description: string;
+  simulation_ended_at: string | null;
+  approval_mode: ApprovalMode;
+  planned_by: PlannedBy;
+  plan_summary: string | null;
+  agent_name: string | null;
+  evaluation: Evaluation;
+  answers: { question: string; answer: string[] }[];
+  affected_systems: string;
+  evidence: {
+    source: EvidenceSource;
+    id: string;
+    label: string;
+    time: string | null;
+    comment: string;
+  }[];
+  notes: Note[];
+  actions: Pick<
+    SimulationAction,
+    "sequence" | "action_id" | "description" | "parameters" | "status" | "message" | "started_at"
+  >[];
+  ai_explanation: Coaching | null;
+}

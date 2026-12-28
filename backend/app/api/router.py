@@ -6,6 +6,7 @@ from app.api.routes import (
     exercises,
     health,
     investigations,
+    reports,
     scenarios,
     setup,
     system,
@@ -23,4 +24,5 @@ api_router.include_router(scenarios.router)
 api_router.include_router(exercises.router)
 api_router.include_router(investigations.router)
 api_router.include_router(evaluations.router)
+api_router.include_router(reports.router)
 api_router.include_router(ai.router)

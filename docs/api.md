@@ -18,7 +18,7 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `GET /scenarios` | Scenario summaries, and files that were rejected with the reasons. |
 | `GET /scenarios/{id}` | One scenario, without its ground truth. |
 | `POST /scenarios/validate` | Check scenario YAML sent as `content`. Returns `valid` and `problems`; stores nothing. |
-| `GET /exercises` | Recent exercises, newest first. |
+| `GET /exercises` | All exercises, newest first. |
 | `POST /exercises` | Create an exercise from `scenario_id`. `approval_mode` is `automatic` (default) or `manual`. `planned_by` is `scenario` (default) or `ai`. Nothing runs yet. |
 | `GET /exercises/{id}` | Status, simulation actions and synthetic records. Poll it while the exercise is active. |
 | `POST /exercises/{id}/start` | Start. Activity on this computer needs `confirm_local_activity: true`, two passed Wazuh checks and an active agent on this computer. With `planned_by: "ai"`, the AI provider is asked for the plan first, which can take minutes. |
@@ -33,6 +33,9 @@ Base path: `/api/v1`. The OpenAPI schema is at `/api/v1/openapi.json`.
 | `GET /exercises/{id}/evaluation` | Score, findings, correct answers and recommendations. Only after submission. |
 | `GET /exercises/{id}/coaching` | The stored AI explanation, or `null`. |
 | `POST /exercises/{id}/coaching` | Ask the AI provider for an explanation. Only after submission. Replaces the earlier one. Never changes the evaluation. |
+| `GET /reports` | One summary for each submitted investigation, newest first. |
+| `GET /reports/{id}` | The full report. `id` is the exercise ID. Returns 409 `not_submitted` before the submission, because it contains the answers. |
+| `GET /reports/{id}/export` | The report as a file. `format` is `markdown` (default) or `json`. |
 | `GET`, `PUT`, `DELETE /ai/provider` | The AI provider, without its key. Leave out `api_key` to keep the saved one. |
 | `PUT /ai/provider/enabled` | Turn AI on or off with `enabled`. |
 | `POST /ai/provider/test` | Check the saved provider by listing its models. A failed check returns 200 with `state: "check_failed"`. |

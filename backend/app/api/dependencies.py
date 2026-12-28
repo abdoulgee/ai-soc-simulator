@@ -8,6 +8,7 @@ from app.services.correlation import CorrelationService
 from app.services.evaluations import EvaluationService
 from app.services.exercises import ExerciseService
 from app.services.investigations import InvestigationService
+from app.services.reports import ReportService
 from app.services.system import SystemService
 from app.services.wazuh import WazuhService
 
@@ -40,6 +41,10 @@ def get_evaluation_service(request: Request) -> EvaluationService:
     return cast(EvaluationService, request.app.state.evaluation_service)
 
 
+def get_report_service(request: Request) -> ReportService:
+    return cast(ReportService, request.app.state.report_service)
+
+
 def get_ai_service(request: Request) -> AiService:
     return cast(AiService, request.app.state.ai_service)
 
@@ -51,4 +56,5 @@ ExerciseServiceDep = Annotated[ExerciseService, Depends(get_exercise_service)]
 CorrelationServiceDep = Annotated[CorrelationService, Depends(get_correlation_service)]
 InvestigationServiceDep = Annotated[InvestigationService, Depends(get_investigation_service)]
 EvaluationServiceDep = Annotated[EvaluationService, Depends(get_evaluation_service)]
+ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]
 AiServiceDep = Annotated[AiService, Depends(get_ai_service)]

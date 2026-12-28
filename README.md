@@ -70,7 +70,7 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 6, investigations:** complete. Mark evidence, write notes, answer the questions and submit.
 - **Phase 7, evaluation:** complete. A submitted investigation gets a score out of 100 by fixed rules, with correct and missed findings, an explanation and advice.
 - **Phase 8, optional AI:** implemented for local models and for Claude. AI can vary an exercise within fixed rules and explain a result, but never run commands or change a score. Tested with a stand-in, **not yet with a real model**. See `docs/ai.md`.
-- Reports are **not implemented yet**, and the application says so in that section.
+- **Phase 9, reports and history:** complete. Every submitted investigation has a report that can be printed or downloaded as Markdown or JSON, and the performance view shows how your scores develop.
 
 ## Getting Started
 

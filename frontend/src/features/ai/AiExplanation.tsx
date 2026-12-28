@@ -5,7 +5,7 @@ import { useAiSettings, useCoaching, useCreateCoaching } from "@/features/ai/que
 import type { AiProvider, Coaching, Finding } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
-function Explanation({ coaching, findings }: { coaching: Coaching; findings: Finding[] }) {
+export function Explanation({ coaching, findings }: { coaching: Coaching; findings: Finding[] }) {
   const questions = new Map(findings.map((finding) => [finding.id, finding.question]));
   return (
     <div className="max-w-prose space-y-4">

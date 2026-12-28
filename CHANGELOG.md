@@ -29,3 +29,6 @@
 - Optional AI provider: local models and other servers with the Chat Completions API, or Claude. It can
   vary an exercise within the rules of a scenario and explain a submitted investigation. It cannot run
   commands, add actions or change a score.
+- Reports of submitted investigations, with search, printing, and downloads as Markdown or JSON.
+- Performance view with the score history, points by category and scores by scenario.
+- The exercise history has no limit any more, can be filtered, and appears on each scenario's page.
