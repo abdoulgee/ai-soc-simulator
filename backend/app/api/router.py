@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.routes import health, setup, system, wazuh
+from app.api.routes import health, scenarios, setup, system, wazuh
 
 API_PREFIX = "/api/v1"
 
@@ -9,3 +9,4 @@ api_router.include_router(health.router)
 api_router.include_router(system.router)
 api_router.include_router(setup.router)
 api_router.include_router(wazuh.router)
+api_router.include_router(scenarios.router)

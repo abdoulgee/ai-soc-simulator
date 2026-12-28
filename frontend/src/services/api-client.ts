@@ -9,6 +9,8 @@ import type {
   ErrorBody,
   ErrorDetail,
   Health,
+  ScenarioDetail,
+  ScenarioList,
   SystemInfo,
 } from "@/types/api";
 
@@ -126,4 +128,8 @@ export const api = {
       `/wazuh/alerts/${encodeURIComponent(index)}/${encodeURIComponent(documentId)}`,
       { signal, timeoutMs: WAZUH_TIMEOUT_MS },
     ),
+
+  scenarios: (signal?: AbortSignal) => request<ScenarioList>("/scenarios", { signal }),
+  scenario: (id: string, signal?: AbortSignal) =>
+    request<ScenarioDetail>(`/scenarios/${encodeURIComponent(id)}`, { signal }),
 };

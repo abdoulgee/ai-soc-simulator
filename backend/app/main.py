@@ -26,6 +26,7 @@ from app.database.database import Database
 from app.database.migrations import upgrade_to_head
 from app.database.models import utc_now
 from app.database.repositories.audit import AuditRepository
+from app.engine.scenario_registry import ScenarioRegistry
 from app.services.system import SystemService
 from app.services.wazuh import WazuhService
 
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await run_in_threadpool(upgrade_to_head, settings.database_path)
         database = Database(settings.database_path)
         wazuh_service = WazuhService(database, create_secret_store(settings))
+        app.state.scenario_registry = ScenarioRegistry()
         app.state.wazuh_service = wazuh_service
         app.state.system_service = SystemService(settings, database, wazuh_service, utc_now())
         await run_in_threadpool(_audit, database, "application.started")

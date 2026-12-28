@@ -1,0 +1,168 @@
+# Ground truth checked against the Wazuh 4.14.12 ruleset:
+#   5710 (level 5)  sshd: Attempt to login using a non-existent user, T1110.001 and T1021.004
+#   5712 (level 10) sshd: brute force trying to get access to the system. Non existent user, T1110
+#                   raised after 8 matches of 5710 from one source within 120 seconds
+id: ssh-login-attempts
+version: 1
+name: Suspicious SSH logins
+summary: Unusual SSH activity appears on your computer. Find out what happened and how serious it is.
+description: >-
+  Wazuh reports SSH authentication events on a Linux endpoint that you monitor. Review the alerts,
+  work out how they are related, and decide whether the endpoint was compromised.
+category: authentication
+difficulty: beginner
+estimated_minutes: 20
+objectives:
+  - Read SSH authentication alerts and identify the account names, source and target.
+  - Tell individual failed logins from a coordinated attack.
+  - Decide from evidence whether an attacker gained access.
+telemetry_mode: native
+risk_level: low
+safety_notes:
+  - The exercise makes a small number of failed SSH logins from this computer to itself.
+  - It uses only invented account names. Your own account and password are never used.
+  - Security tools that block repeated failed logins, such as Fail2ban, may briefly block local SSH.
+target_requirements:
+  target: local_endpoint
+  setup:
+    - The SSH server is running on this computer and accepts local connections.
+    - A Wazuh agent on this computer is active and sends events to your Wazuh Manager.
+required_wazuh_sources:
+  - SSH server log entries. On Fedora these are in the systemd journal.
+allowed_action_ids:
+  - linux.ssh_invalid_user_login
+execution_limits:
+  maximum_duration_seconds: 600
+  maximum_actions: 12
+cleanup_policy:
+  mode: none
+  description: Nothing needs to be cleaned up. The log entries and alerts remain in your systems.
+expected_evidence:
+  - source: wazuh
+    id: failed-logins
+    description: Alerts about individual SSH login attempts.
+    rule_ids: ["5710"]
+  - source: wazuh
+    id: correlated-attack
+    description: An alert that Wazuh raises after looking at several events together.
+    rule_ids: ["5712"]
+analyst_tasks:
+  - id: activity
+    type: single_choice
+    prompt: What best describes the activity?
+    options:
+      - { id: user-mistake, label: A user mistyped their password }
+      - { id: brute-force, label: Repeated login attempts with guessed account names }
+      - { id: normal-administration, label: Normal remote administration }
+      - { id: service-failure, label: A faulty SSH server }
+  - id: origin
+    type: single_choice
+    prompt: Where did the login attempts come from?
+    options:
+      - { id: internet, label: An address on the internet }
+      - { id: local-network, label: Another computer on the local network }
+      - { id: same-host, label: The monitored computer itself }
+  - id: outcome
+    type: single_choice
+    prompt: Did the attacker gain access through SSH?
+    options:
+      - { id: access-gained, label: "Yes, at least one login succeeded" }
+      - { id: no-access, label: "No, every attempt failed" }
+  - id: technique
+    type: single_choice
+    prompt: Which MITRE ATT&CK technique fits best?
+    options:
+      - { id: t1110, label: T1110 Brute Force }
+      - { id: t1548, label: T1548 Abuse Elevation Control Mechanism }
+      - { id: t1070, label: T1070 Indicator Removal }
+      - { id: t1136, label: T1136 Create Account }
+  - id: response
+    type: multiple_choice
+    prompt: Which responses are appropriate?
+    options:
+      - { id: find-source-process, label: Find the local process or user that started the connections }
+      - { id: restrict-ssh, label: Limit who can reach SSH and require keys instead of passwords }
+      - { id: reinstall-host, label: Reinstall the computer immediately }
+      - { id: disable-wazuh, label: Disable the rule because it creates too many alerts }
+  - id: report
+    type: text
+    prompt: Summarise the incident for a colleague. Include the times, source, target and outcome.
+evaluation_rubric:
+  summary: >-
+    A process on the monitored computer made repeated SSH logins to the same computer with account
+    names that do not exist. Wazuh raised rule 5710 for the attempts and rule 5712 once enough of
+    them came from one source within two minutes. No login succeeded.
+  criteria:
+    - id: identify-brute-force
+      type: answer
+      category: threat_identification
+      importance: critical
+      points: 20
+      task_id: activity
+      correct: [brute-force]
+      explanation: Many attempts in a short time with several unknown account names are guessing, not a mistake.
+    - id: collect-attempts
+      type: evidence
+      category: evidence_collection
+      importance: required
+      points: 15
+      evidence_id: failed-logins
+      minimum: 3
+      explanation: Rule 5710 marks each login attempt with a non-existent account. Several show the pattern.
+    - id: link-correlated-alert
+      type: evidence
+      category: event_correlation
+      importance: required
+      points: 15
+      evidence_id: correlated-attack
+      minimum: 1
+      explanation: Rule 5712 links the individual attempts, because they share a source and time window.
+    - id: identify-origin
+      type: answer
+      category: completeness
+      importance: required
+      points: 10
+      task_id: origin
+      correct: [same-host]
+      explanation: The source address is a loopback address, so the connections started on the computer itself.
+    - id: assess-outcome
+      type: answer
+      category: impact_assessment
+      importance: critical
+      points: 15
+      task_id: outcome
+      correct: [no-access]
+      explanation: The accounts do not exist, and no successful SSH login (rule 5715) follows from this source.
+    - id: name-technique
+      type: answer
+      category: attack_technique
+      importance: required
+      points: 10
+      task_id: technique
+      correct: [t1110]
+      explanation: Trying many logins to find a valid one is Brute Force. Wazuh maps rule 5712 to T1110.
+    - id: choose-response
+      type: answer
+      category: response
+      importance: required
+      points: 10
+      task_id: response
+      correct: [find-source-process, restrict-ssh]
+      explanation: A local source means something on the computer made the attempts. Hardening SSH limits the risk.
+    - id: write-report
+      type: text
+      category: report_quality
+      importance: optional
+      points: 5
+      task_id: report
+      minimum_words: 30
+      explanation: A useful summary gives times, source, target and outcome. Only its length is checked.
+  penalties:
+    - task_id: response
+      option_id: disable-wazuh
+      points: 10
+      reason: Disabling the detection would hide a real attack.
+    - task_id: outcome
+      option_id: access-gained
+      points: 5
+      reason: Reporting a compromise without evidence triggers an unnecessary emergency response.
