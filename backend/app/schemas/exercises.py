@@ -1,0 +1,109 @@
+from datetime import datetime, timedelta
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, Field
+
+from app.database.models import Exercise
+from app.engine.action_catalog import ActionCatalogue
+from app.engine.lifecycle import ActionStatus, ExerciseStatus
+from app.engine.scenario_schema import Scenario, Severity, TelemetryMode
+
+
+class ExerciseInput(BaseModel):
+    scenario_id: str = Field(max_length=64)
+    # "manual" asks the user before every single action.
+    approval_mode: Literal["automatic", "manual"] = "automatic"
+
+
+class StartInput(BaseModel):
+    # The user has read the safety notes and allows activity on this computer.
+    confirm_local_activity: bool = False
+
+
+class ExerciseSummary(BaseModel):
+    id: str
+    scenario_id: str
+    scenario_name: str
+    status: ExerciseStatus
+    created_at: datetime
+    started_at: datetime | None
+    ended_at: datetime | None
+    end_message: str | None
+
+    @classmethod
+    def from_exercise(cls, exercise: Exercise) -> Self:
+        return cls(**{name: getattr(exercise, name) for name in ExerciseSummary.model_fields})
+
+
+class ActionOutput(BaseModel):
+    id: int
+    sequence: int
+    action_id: str
+    description: str
+    parameters: dict[str, Any]
+    status: ActionStatus
+    message: str | None
+    proposed_at: datetime
+    started_at: datetime | None
+    ended_at: datetime | None
+
+
+class SyntheticRecord(BaseModel):
+    """An invented record. It has no Wazuh identifiers and says what it is."""
+
+    origin: Literal["synthetic"] = "synthetic"
+    id: str
+    timestamp: datetime
+    severity: Severity
+    title: str
+    host: str
+    log: str
+
+
+class ExerciseDetail(ExerciseSummary):
+    description: str
+    telemetry_mode: TelemetryMode
+    approval_mode: Literal["automatic", "manual"]
+    planned_actions: int
+    actions: list[ActionOutput]
+    synthetic_records: list[SyntheticRecord]
+
+    @classmethod
+    def build(cls, exercise: Exercise, catalogue: ActionCatalogue) -> Self:
+        scenario = Scenario.model_validate(exercise.scenario)
+        actions = []
+        for action in exercise.actions:
+            definition = catalogue.get(action.action_id)
+            actions.append(
+                ActionOutput(
+                    description=definition.description if definition else "Unknown action",
+                    **{
+                        name: getattr(action, name)
+                        for name in ActionOutput.model_fields
+                        if name != "description"
+                    },
+                )
+            )
+        return cls(
+            **dict(ExerciseSummary.from_exercise(exercise)),
+            description=scenario.description,
+            telemetry_mode=scenario.telemetry_mode,
+            approval_mode="manual" if exercise.approval_mode == "manual" else "automatic",
+            planned_actions=len(scenario.action_plan),
+            actions=actions,
+            synthetic_records=_records(scenario, exercise.started_at),
+        )
+
+
+def _records(scenario: Scenario, started_at: datetime | None) -> list[SyntheticRecord]:
+    """The records describe a past incident, so the last one ends when the exercise starts."""
+    if started_at is None or not scenario.synthetic_events:
+        return []
+    begin = started_at - timedelta(seconds=max(e.offset_seconds for e in scenario.synthetic_events))
+    return [
+        SyntheticRecord(
+            timestamp=begin + timedelta(seconds=event.offset_seconds),
+            **event.model_dump(exclude={"offset_seconds"}),
+        )
+        for event in sorted(scenario.synthetic_events, key=lambda e: e.offset_seconds)
+    ]

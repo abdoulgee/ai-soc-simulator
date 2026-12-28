@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.api.dependencies import ScenarioRegistryDep
 from app.core.exceptions import AppError
-from app.engine.scenario_validator import ScenarioInvalid, parse_scenario
+from app.engine.scenario_validator import ScenarioInvalid, load_scenario
 from app.schemas.scenarios import (
     RejectedScenario,
     ScenarioDetail,
@@ -27,10 +27,12 @@ def list_scenarios(registry: ScenarioRegistryDep) -> ScenarioList:
 
 
 @router.post("/validate")
-def validate_scenario(data: ScenarioValidationInput) -> ScenarioValidationOutput:
+def validate_scenario(
+    data: ScenarioValidationInput, registry: ScenarioRegistryDep
+) -> ScenarioValidationOutput:
     """Check a scenario file for its author. Nothing is stored."""
     try:
-        parse_scenario(data.content)
+        load_scenario(data.content, registry.catalogue)
     except ScenarioInvalid as error:
         problems = [ScenarioProblemOutput(**asdict(problem)) for problem in error.problems]
         return ScenarioValidationOutput(valid=False, problems=problems)
@@ -42,4 +44,4 @@ def get_scenario(scenario_id: str, registry: ScenarioRegistryDep) -> ScenarioDet
     scenario = registry.get(scenario_id)
     if scenario is None:
         raise AppError("not_found", "This scenario does not exist.", 404)
-    return ScenarioDetail.from_scenario(scenario)
+    return ScenarioDetail.from_scenario(scenario, registry.catalogue)

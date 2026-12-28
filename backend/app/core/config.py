@@ -53,6 +53,11 @@ class Settings(BaseSettings):
         return self.data_dir / "socsim.db"
 
     @property
+    def training_dir(self) -> Path:
+        """The only directory in which file actions work."""
+        return self.data_dir / "training-files"
+
+    @property
     def trusted_origins(self) -> frozenset[str]:
         own = {f"http://{host}:{self.port}" for host in ("127.0.0.1", "localhost")}
         return frozenset(own | set(self.allowed_origins))
@@ -60,3 +65,4 @@ class Settings(BaseSettings):
     def ensure_data_dir(self) -> None:
         """Create the data directory, readable only by the current user."""
         self.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.training_dir.mkdir(exist_ok=True, mode=0o700)

@@ -6,6 +6,8 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
+from app.engine.action_catalog import ActionCatalogue
+from app.engine.safety_controller import ExecutionContext, Rejected, SafetyController
 from app.engine.scenario_schema import Scenario
 
 MAX_FILE_BYTES = 256 * 1024
@@ -73,3 +75,40 @@ def parse_scenario(content: str) -> Scenario:
                 for item in error.errors(include_input=False, include_url=False)
             ]
         ) from error
+
+
+def check_actions(scenario: Scenario, catalogue: ActionCatalogue) -> list[ScenarioProblem]:
+    """Find steps that the safety controller would reject, before anybody starts the scenario."""
+    problems = [
+        ScenarioProblem("allowed_action_ids", f"{action_id} is not a registered action.")
+        for action_id in scenario.allowed_action_ids
+        if catalogue.get(action_id) is None
+    ]
+    if problems:
+        return problems
+    target = scenario.target_requirements
+    controller = SafetyController(catalogue)
+    for index, step in enumerate(scenario.action_plan):
+        verdict = controller.evaluate(
+            {
+                "action_id": step.action_id,
+                "target_id": target.target if target else "",
+                "parameters": step.parameters,
+            },
+            ExecutionContext(
+                scenario=scenario,
+                authorised_targets=frozenset({target.target} if target else ()),
+                actions_started=index,
+                seconds_remaining=1,
+            ),
+        )
+        if isinstance(verdict, Rejected):
+            problems.append(ScenarioProblem(f"action_plan.{index}", verdict.reason))
+    return problems
+
+
+def load_scenario(content: str, catalogue: ActionCatalogue) -> Scenario:
+    scenario = parse_scenario(content)
+    if problems := check_actions(scenario, catalogue):
+        raise ScenarioInvalid(problems)
+    return scenario

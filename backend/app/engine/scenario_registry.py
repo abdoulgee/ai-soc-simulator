@@ -4,8 +4,9 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.engine.action_catalog import ActionCatalogue
 from app.engine.scenario_schema import Scenario
-from app.engine.scenario_validator import ScenarioInvalid, ScenarioProblem, parse_scenario
+from app.engine.scenario_validator import ScenarioInvalid, ScenarioProblem, load_scenario
 
 logger = logging.getLogger(__name__)
 
@@ -22,12 +23,13 @@ class RejectedFile:
 class ScenarioRegistry:
     """A broken file is left out and reported. It never prevents the application from starting."""
 
-    def __init__(self, directory: Path = BUILT_IN_DIRECTORY) -> None:
+    def __init__(self, catalogue: ActionCatalogue, directory: Path = BUILT_IN_DIRECTORY) -> None:
+        self.catalogue = catalogue
         self.rejected: list[RejectedFile] = []
         self._scenarios: dict[str, Scenario] = {}
         for path in sorted(directory.glob("*.yaml")):
             try:
-                scenario = parse_scenario(path.read_text(encoding="utf-8"))
+                scenario = load_scenario(path.read_text(encoding="utf-8"), catalogue)
                 if scenario.id != path.stem:
                     raise ScenarioInvalid(
                         [ScenarioProblem("id", f"The ID must match the file name, {path.stem}.")]

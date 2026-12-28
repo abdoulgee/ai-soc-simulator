@@ -35,6 +35,17 @@ allowed_action_ids:
   - linux.training_file_create
   - linux.training_file_modify
   - linux.training_file_delete
+# Pauses give real-time monitoring time to report each change separately.
+action_plan:
+  - action_id: linux.training_file_create
+    parameters: { name: staff-export }
+    delay_seconds: 3
+  - action_id: linux.training_file_modify
+    parameters: { name: staff-export }
+    delay_seconds: 30
+  - action_id: linux.training_file_delete
+    parameters: { name: staff-export }
+    delay_seconds: 30
 execution_limits:
   maximum_duration_seconds: 900
   maximum_actions: 10

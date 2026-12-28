@@ -4,7 +4,7 @@ A scenario contains its own ground truth, so nothing here may be sent to the ana
 use the output models in app/schemas/scenarios.py.
 """
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -46,6 +46,12 @@ class TargetRequirements(Model):
 class ExecutionLimits(Model):
     maximum_duration_seconds: int = Field(ge=60, le=3600)
     maximum_actions: int = Field(ge=0, le=50)
+
+
+class PlannedAction(Model):
+    action_id: ActionId
+    parameters: dict[str, Any]  # checked against the action's own schema
+    delay_seconds: float = Field(default=0, ge=0, le=600)  # wait before this action
 
 
 class CleanupPolicy(Model):
@@ -170,6 +176,7 @@ class Scenario(Model):
     target_requirements: TargetRequirements | None = None
     required_wazuh_sources: list[Text] = Field(default=[], max_length=10)
     allowed_action_ids: list[ActionId] = Field(default=[], max_length=20)
+    action_plan: list[PlannedAction] = Field(default=[], max_length=50)
     execution_limits: ExecutionLimits
     cleanup_policy: CleanupPolicy
     expected_evidence: list[Evidence] = Field(min_length=1, max_length=30)
@@ -191,6 +198,8 @@ class Scenario(Model):
                 problems.append(
                     "a synthetic scenario cannot have actions, targets or Wazuh sources"
                 )
+            if self.action_plan:
+                problems.append("a synthetic scenario cannot have an action_plan")
             if self.execution_limits.maximum_actions:
                 problems.append("a synthetic scenario needs maximum_actions 0")
             if self.risk_level != "none":
@@ -206,6 +215,20 @@ class Scenario(Model):
                 problems.append("maximum_actions must be at least 1 for native activity")
             if self.risk_level == "none":
                 problems.append("native activity cannot have risk_level none")
+            if not self.action_plan:
+                problems.append("action_plan is required for native activity")
+        if len(self.action_plan) > self.execution_limits.maximum_actions:
+            problems.append("action_plan has more steps than maximum_actions")
+        if (
+            sum(step.delay_seconds for step in self.action_plan)
+            >= self.execution_limits.maximum_duration_seconds
+        ):
+            problems.append("the delays in action_plan do not fit maximum_duration_seconds")
+        problems += [
+            f"action_plan uses {action_id}, which is not in allowed_action_ids"
+            for action_id in sorted({step.action_id for step in self.action_plan})
+            if action_id not in self.allowed_action_ids
+        ]
         if self.telemetry_mode == "native" and self.synthetic_events:
             problems.append("a native scenario cannot contain synthetic_events")
         if self.telemetry_mode != "native" and not self.synthetic_events:

@@ -3,8 +3,8 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Dialect, MetaData, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import JSON, DateTime, Dialect, ForeignKey, MetaData, String, Text, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
 
@@ -80,3 +80,46 @@ class WazuhConnection(Base):
     last_error_code: Mapped[str | None] = mapped_column(String(50))
     last_message: Mapped[str | None] = mapped_column(String(500))
     detected_version: Mapped[str | None] = mapped_column(String(50))
+
+
+class Exercise(Base):
+    __tablename__ = "exercises"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    scenario_id: Mapped[str] = mapped_column(String(64), index=True)
+    scenario_name: Mapped[str] = mapped_column(String(200))
+    scenario_version: Mapped[int]
+    # The complete scenario at the time of creation, including its ground truth.
+    scenario: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    approval_mode: Mapped[str] = mapped_column(String(20))  # "automatic" or "manual"
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, index=True)
+    # When the user confirmed activity on the local computer. Null for synthetic scenarios.
+    authorised_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    end_code: Mapped[str | None] = mapped_column(String(50))
+    end_message: Mapped[str | None] = mapped_column(String(500))
+
+    actions: Mapped[list["SimulationAction"]] = relationship(
+        order_by="SimulationAction.sequence", cascade="all, delete-orphan"
+    )
+
+
+class SimulationAction(Base):
+    __tablename__ = "simulation_actions"
+    __table_args__ = (UniqueConstraint("exercise_id", "sequence", name="uq_actions_sequence"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id", ondelete="CASCADE"))
+    sequence: Mapped[int]
+    proposed_by: Mapped[str] = mapped_column(String(20))  # "scenario"; Phase 8 adds "ai"
+    action_id: Mapped[str] = mapped_column(String(100))
+    target_id: Mapped[str] = mapped_column(String(64))
+    parameters: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(20))
+    code: Mapped[str | None] = mapped_column(String(50))
+    message: Mapped[str | None] = mapped_column(String(500))
+    proposed_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

@@ -26,7 +26,12 @@ from app.database.database import Database
 from app.database.migrations import upgrade_to_head
 from app.database.models import utc_now
 from app.database.repositories.audit import AuditRepository
+from app.engine.action_catalog import ActionCatalogue
+from app.engine.actions import create_catalogue
+from app.engine.exercise_store import ExerciseStore
+from app.engine.orchestrator import ExerciseOrchestrator
 from app.engine.scenario_registry import ScenarioRegistry
+from app.services.exercises import ExerciseService
 from app.services.system import SystemService
 from app.services.wazuh import WazuhService
 
@@ -38,8 +43,12 @@ def _audit(database: Database, event: str) -> None:
         AuditRepository(session).record(event, version=__version__)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, catalogue: ActionCatalogue | None = None
+) -> FastAPI:
+    """``catalogue`` lets tests replace the actions that touch the computer."""
     settings = settings or Settings()
+    actions = catalogue or create_catalogue(settings)
     configure_logging(settings.log_level)
 
     @asynccontextmanager
@@ -48,14 +57,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await run_in_threadpool(upgrade_to_head, settings.database_path)
         database = Database(settings.database_path)
         wazuh_service = WazuhService(database, create_secret_store(settings))
-        app.state.scenario_registry = ScenarioRegistry()
+        scenarios = ScenarioRegistry(actions)
+        app.state.scenario_registry = scenarios
+        store = ExerciseStore(database)
+        orchestrator = ExerciseOrchestrator(store, actions)
+        app.state.exercise_service = ExerciseService(store, orchestrator, scenarios, wazuh_service)
         app.state.wazuh_service = wazuh_service
         app.state.system_service = SystemService(settings, database, wazuh_service, utc_now())
         await run_in_threadpool(_audit, database, "application.started")
+        await orchestrator.recover()
         logger.info("Application started", extra={"data_dir": str(settings.data_dir)})
         try:
             yield
         finally:
+            await orchestrator.shutdown()
             try:
                 await run_in_threadpool(_audit, database, "application.stopped")
             except SQLAlchemyError:
