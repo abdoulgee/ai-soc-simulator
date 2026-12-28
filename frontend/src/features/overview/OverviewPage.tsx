@@ -1,9 +1,18 @@
+import { Link } from "react-router";
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusIndicator } from "@/components/common/StatusIndicator";
 import { type StatusView, useSystemStatus } from "@/features/system/queries";
+import type { ConnectionCheck } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
+
+function describe(check: ConnectionCheck | undefined): string {
+  if (!check) return "Reported by the backend.";
+  if (check.state === "not_configured") return "Connect it under Integrations.";
+  if (check.state === "not_checked" || !check.checked_at) return "Saved, but not checked yet.";
+  return `${check.message ?? ""} Checked ${formatDateTime(check.checked_at)}.`;
+}
 
 interface Row {
   name: string;
@@ -15,6 +24,12 @@ export function OverviewPage() {
   const status = useSystemStatus();
   const { health } = status;
   const current = health.isError ? undefined : health.data;
+
+  const integrations =
+    health.isError || status.info.isError ? undefined : status.info.data?.integrations;
+  const needsWazuh =
+    integrations?.wazuh_manager.state === "not_configured" ||
+    integrations?.wazuh_indexer.state === "not_configured";
 
   const rows: Row[] = [
     {
@@ -30,12 +45,12 @@ export function OverviewPage() {
     {
       name: "Wazuh Manager",
       status: status.wazuhManager,
-      detail: "Connection setup is planned for phase 2.",
+      detail: describe(integrations?.wazuh_manager),
     },
     {
       name: "Wazuh Indexer",
       status: status.wazuhIndexer,
-      detail: "Connection setup is planned for phase 2.",
+      detail: describe(integrations?.wazuh_indexer),
     },
     {
       name: "AI provider",
@@ -64,6 +79,22 @@ export function OverviewPage() {
             onRetry={() => void health.refetch()}
             isRetrying={health.isFetching}
           />
+        )}
+        {needsWazuh && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-card px-4 py-3">
+            <div>
+              <p className="font-medium">Connect your Wazuh installation</p>
+              <p className="text-muted">
+                Alerts come from a Wazuh 4.x server that you install and manage yourself.
+              </p>
+            </div>
+            <Link
+              to="/integrations"
+              className="rounded border border-line bg-elevated px-3 py-1.5 font-medium hover:border-muted"
+            >
+              Open Integrations
+            </Link>
+          </div>
         )}
         <Panel title="System status">
           <table className="w-full text-left">

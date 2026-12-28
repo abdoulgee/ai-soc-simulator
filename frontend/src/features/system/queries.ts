@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { StatusTone } from "@/components/common/StatusIndicator";
 import { api } from "@/services/api-client";
+import type { ConnectionCheck } from "@/types/api";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -27,6 +28,14 @@ export interface StatusView {
 
 const CHECKING: StatusView = { tone: "neutral", label: "Checking" };
 const UNKNOWN: StatusView = { tone: "neutral", label: "Unknown" };
+
+/** Describes the most recent check. It is a past result, so it never claims "Connected". */
+export const CHECK_VIEWS: Record<ConnectionCheck["state"], StatusView> = {
+  not_configured: { tone: "neutral", label: "Not configured" },
+  not_checked: { tone: "neutral", label: "Not checked" },
+  check_passed: { tone: "success", label: "Check passed" },
+  check_failed: { tone: "critical", label: "Check failed" },
+};
 
 /**
  * Status labels for the whole application. A failed query keeps its last data, so errors
@@ -55,19 +64,19 @@ export function useSystemStatus() {
         : { tone: "critical", label: "Error" };
   }
 
-  let integration: StatusView;
-  if (health.isError || info.isError) integration = UNKNOWN;
-  else if (info.isPending) integration = CHECKING;
-  else integration = { tone: "neutral", label: "Not configured" };
+  const integrations = info.data?.integrations;
+  const integration = (state?: ConnectionCheck["state"]): StatusView => {
+    if (health.isError || info.isError) return UNKNOWN;
+    return state ? CHECK_VIEWS[state] : CHECKING;
+  };
 
   return {
     health,
     info,
     backend,
     database,
-    // No integration can be configured yet, so the three share one state.
-    wazuhManager: integration,
-    wazuhIndexer: integration,
-    aiProvider: integration,
+    wazuhManager: integration(integrations?.wazuh_manager.state),
+    wazuhIndexer: integration(integrations?.wazuh_indexer.state),
+    aiProvider: integration(integrations?.ai_provider.state),
   };
 }

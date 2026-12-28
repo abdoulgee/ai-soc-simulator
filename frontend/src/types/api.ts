@@ -26,8 +26,81 @@ export interface Health {
   database: DatabaseHealth;
 }
 
-export interface IntegrationStatus {
-  status: "not_configured";
+export type ConnectionKind = "manager" | "indexer";
+export type TlsMode = "system" | "custom_ca" | "pinned" | "insecure";
+
+export interface ConnectionCheck {
+  state: "not_configured" | "not_checked" | "check_passed" | "check_failed";
+  checked_at: string | null;
+  last_success_at: string | null;
+  error_code: string | null;
+  message: string | null;
+  version: string | null;
+}
+
+export interface Connection {
+  kind: ConnectionKind;
+  host: string;
+  port: number;
+  username: string;
+  has_password: boolean;
+  tls_mode: TlsMode;
+  certificate_fingerprint: string | null;
+  check: ConnectionCheck;
+}
+
+export interface Connections {
+  manager: Connection | null;
+  indexer: Connection | null;
+  secret_storage: "keyring" | "file";
+}
+
+export interface ConnectionInput {
+  host: string;
+  port: number;
+  username: string;
+  password?: string;
+  tls_mode: TlsMode;
+  certificate_pem?: string;
+}
+
+export type Severity = "low" | "medium" | "high" | "critical";
+
+export interface Alert {
+  origin: "wazuh";
+  index: string;
+  document_id: string;
+  alert_id: string | null;
+  timestamp: string | null;
+  severity: Severity | null;
+  rule: {
+    id: string | null;
+    level: number | null;
+    description: string | null;
+    groups: string[];
+    mitre_ids: string[];
+    mitre_tactics: string[];
+    mitre_techniques: string[];
+  };
+  agent: { id: string | null; name: string | null; ip: string | null };
+  manager: string | null;
+  decoder: string | null;
+  location: string | null;
+  source_ip: string | null;
+}
+
+export interface AlertDetail extends Alert {
+  full_log: string | null;
+  raw: Record<string, unknown>;
+}
+
+export interface AlertPage {
+  items: Alert[];
+  offset: number;
+  limit: number;
+  total: number;
+  total_is_exact: boolean;
+  severity_counts: Record<Severity, number>;
 }
 
 export interface SystemInfo {
@@ -41,8 +114,8 @@ export interface SystemInfo {
   data_dir: string;
   database_path: string;
   integrations: {
-    wazuh_manager: IntegrationStatus;
-    wazuh_indexer: IntegrationStatus;
-    ai_provider: IntegrationStatus;
+    wazuh_manager: ConnectionCheck;
+    wazuh_indexer: ConnectionCheck;
+    ai_provider: { state: "not_configured" };
   };
 }

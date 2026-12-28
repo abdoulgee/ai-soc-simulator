@@ -60,7 +60,11 @@ After the exercise, the system compares the analyst's investigation with the sce
 
 ## Project Status
 
-Early development. Phase 1 (project foundation) of `IMPLEMENTATION_ROADMAP.md` is complete: the backend, database, application layout and status screen work. Wazuh connections, scenarios, exercises and scoring are **not implemented yet**, and the application says so in those sections.
+Early development, following `IMPLEMENTATION_ROADMAP.md`.
+
+- **Phase 1, foundation:** complete.
+- **Phase 2, Wazuh integration:** implemented for Wazuh 4.x and tested against a simulated server. It has **not been verified against a real Wazuh installation yet**.
+- Scenarios, exercises and scoring are **not implemented yet**, and the application says so in those sections.
 
 ## Getting Started
 
@@ -73,7 +77,7 @@ scripts/start.sh    # run the application
 
 Then open http://127.0.0.1:8420. For development with live reload, run `scripts/dev.sh` and open http://127.0.0.1:5173.
 
-See `docs/setup.md` for configuration and troubleshooting.
+See `docs/wazuh.md` for which Wazuh version to install and how to connect it, and `docs/setup.md` for configuration and troubleshooting.
 
 ## Documentation
 
@@ -84,6 +88,7 @@ See `docs/setup.md` for configuration and troubleshooting.
 - `IMPLEMENTATION_ROADMAP.md` — Development phases and milestones.
 - `CLAUDE.md` — Instructions for Claude Code.
 - `docs/setup.md` — Setup, configuration and troubleshooting.
+- `docs/wazuh.md` — Installing and connecting Wazuh.
 - `docs/architecture.md` — What is built so far, and the decisions behind it.
 - `docs/api.md` — Implemented API endpoints.
 - `CONTRIBUTING.md` — Development workflow.

@@ -29,6 +29,7 @@ Settings are environment variables.
 | `SOCSIM_HOST` | `127.0.0.1` | Listen address. Only `127.0.0.1` and `localhost` are accepted. |
 | `SOCSIM_PORT` | `8420` | Listen port, 1024 to 65535. |
 | `SOCSIM_DATA_DIR` | `$XDG_DATA_HOME/ai-soc-simulator`, or `~/.local/share/ai-soc-simulator` | Database location. |
+| `SOCSIM_SECRET_STORE` | `auto` | `keyring`, `file`, or `auto` to use the desktop keyring when there is one. See `wazuh.md`. |
 | `SOCSIM_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. |
 | `SOCSIM_FRONTEND_DIST` | `frontend/dist` | Location of the built frontend. |
 | `SOCSIM_ALLOWED_ORIGINS` | `[]` | JSON list of extra local browser origins. `scripts/dev.sh` sets this for Vite. |

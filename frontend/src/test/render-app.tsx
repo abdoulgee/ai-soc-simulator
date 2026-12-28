@@ -1,0 +1,213 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { vi } from "vitest";
+import { createQueryClient } from "@/app/query-client";
+import { routes } from "@/app/router";
+import type {
+  AlertDetail,
+  Connection,
+  ConnectionCheck,
+  ConnectionInput,
+  ConnectionKind,
+  Health,
+  Severity,
+} from "@/types/api";
+
+export const HEALTH: Health = {
+  status: "ok",
+  version: "0.1.0",
+  checked_at: "2026-01-01T00:00:00Z",
+  database: {
+    status: "ok",
+    message: "Reachable, schema up to date.",
+    schema_revision: "0002",
+    expected_revision: "0002",
+  },
+};
+
+const EMPTY = {
+  checked_at: null,
+  last_success_at: null,
+  error_code: null,
+  message: null,
+  version: null,
+};
+export const NOT_CONFIGURED: ConnectionCheck = { ...EMPTY, state: "not_configured" };
+export const NOT_CHECKED: ConnectionCheck = { ...EMPTY, state: "not_checked" };
+export const PASSED: ConnectionCheck = {
+  ...EMPTY,
+  state: "check_passed",
+  checked_at: "2026-01-01T00:00:00Z",
+  last_success_at: "2026-01-01T00:00:00Z",
+  message: "Connected to Wazuh 4.14.12.",
+  version: "4.14.12",
+};
+
+export function makeAlert(number: number, severity: Severity, level: number): AlertDetail {
+  return {
+    origin: "wazuh",
+    index: "wazuh-alerts-4.x-2026.01.01",
+    document_id: `doc-${number}`,
+    alert_id: `1.${number}`,
+    timestamp: "2026-01-01T00:00:00Z",
+    severity,
+    rule: {
+      id: String(5700 + number),
+      level,
+      description: `Test alert ${number}`,
+      groups: ["sshd"],
+      mitre_ids: ["T1110"],
+      mitre_tactics: ["Credential Access"],
+      mitre_techniques: ["Brute Force"],
+    },
+    agent: { id: "001", name: "test-host", ip: null },
+    manager: null,
+    decoder: null,
+    location: null,
+    source_ip: null,
+    full_log: null,
+    raw: { marker: `raw-${number}` },
+  };
+}
+
+interface Reply {
+  status: number;
+  body: unknown;
+}
+
+/** An in-memory backend. Tests change it before or during rendering. */
+export const backend = {
+  up: true,
+  health: HEALTH,
+  connections: {} as Partial<Record<ConnectionKind, Connection>>,
+  checks: { manager: NOT_CONFIGURED, indexer: NOT_CONFIGURED },
+  testResult: PASSED,
+  alerts: [] as AlertDetail[],
+  /** Replies that replace the normal one, by "METHOD /path" prefix. */
+  overrides: {} as Record<string, Reply>,
+  requests: [] as { method: string; path: string; query: URLSearchParams; body: unknown }[],
+};
+
+export function resetBackend() {
+  Object.assign(backend, {
+    up: true,
+    health: HEALTH,
+    connections: {},
+    checks: { manager: NOT_CONFIGURED, indexer: NOT_CONFIGURED },
+    testResult: PASSED,
+    alerts: [],
+    overrides: {},
+    requests: [],
+  });
+}
+
+export const lastRequest = (method: string, path: string) =>
+  backend.requests.findLast((request) => request.method === method && request.path === path);
+
+function handle(method: string, path: string, query: URLSearchParams, body: unknown): Reply {
+  const ok = (value: unknown): Reply => ({ status: 200, body: value });
+  const override = Object.entries(backend.overrides).find(([key]) =>
+    `${method} ${path}`.startsWith(key),
+  );
+  if (override) return override[1];
+  if (path === "/health") return ok(backend.health);
+  if (path === "/system/info") {
+    return ok({
+      name: "AI SOC Simulator",
+      version: "0.1.0",
+      started_at: "2026-01-01T00:00:00Z",
+      python_version: "3.13.0",
+      platform: "Linux",
+      sqlite_version: "3.50.0",
+      listen_address: "127.0.0.1:8420",
+      data_dir: "/data",
+      database_path: "/data/socsim.db",
+      integrations: {
+        wazuh_manager: backend.checks.manager,
+        wazuh_indexer: backend.checks.indexer,
+        ai_provider: { state: "not_configured" },
+      },
+    });
+  }
+  if (path === "/wazuh/connections") {
+    const { manager = null, indexer = null } = backend.connections;
+    return ok({ manager, indexer, secret_storage: "keyring" });
+  }
+  const [, kind, isTest] = /^\/wazuh\/connections\/(\w+)(\/test)?$/.exec(path) ?? [];
+  if (kind === "manager" || kind === "indexer") {
+    const update = (check: ConnectionCheck) => {
+      backend.checks = { ...backend.checks, [kind]: check };
+      const saved = backend.connections[kind];
+      if (saved) backend.connections = { ...backend.connections, [kind]: { ...saved, check } };
+    };
+    if (isTest) {
+      update(backend.testResult);
+      return ok(backend.testResult);
+    }
+    if (method === "DELETE") {
+      update(NOT_CONFIGURED);
+      backend.connections = { ...backend.connections, [kind]: undefined };
+      return { status: 204, body: null };
+    }
+    const input = body as ConnectionInput;
+    const connection: Connection = {
+      host: input.host,
+      port: input.port,
+      username: input.username,
+      tls_mode: input.tls_mode,
+      kind,
+      has_password: true,
+      certificate_fingerprint: input.certificate_pem ? "AA:BB" : null,
+      check: NOT_CHECKED,
+    };
+    backend.connections = { ...backend.connections, [kind]: connection };
+    update(NOT_CHECKED);
+    return ok(connection);
+  }
+  if (path === "/wazuh/alerts") {
+    const severity = query.get("severity");
+    const items = backend.alerts.filter((a) => !severity || a.severity === severity);
+    const offset = Number(query.get("offset"));
+    const limit = Number(query.get("limit"));
+    const count = (s: Severity) => backend.alerts.filter((a) => a.severity === s).length;
+    return ok({
+      items: items.slice(offset, offset + limit),
+      offset,
+      limit,
+      total: items.length,
+      total_is_exact: true,
+      severity_counts: {
+        low: count("low"),
+        medium: count("medium"),
+        high: count("high"),
+        critical: count("critical"),
+      },
+    });
+  }
+  const alert = backend.alerts.find((a) => path.endsWith(`/${a.document_id}`));
+  if (alert) return ok(alert);
+  throw new Error(`Unexpected request: ${method} ${path}`);
+}
+
+export function renderApp(path = "/") {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    if (!backend.up) throw new TypeError("fetch failed");
+    const { pathname, searchParams } = new URL(url, "http://localhost");
+    const method = init.method ?? "GET";
+    const route = pathname.replace("/api/v1", "");
+    const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+    backend.requests.push({ method, path: route, query: searchParams, body });
+    const reply = handle(method, route, searchParams, body);
+    return reply.status === 204
+      ? new Response(null, { status: 204 })
+      : Response.json(reply.body, { status: reply.status });
+  });
+  const queryClient = createQueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </QueryClientProvider>,
+  );
+  return queryClient;
+}

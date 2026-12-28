@@ -3,7 +3,7 @@
 `TECHNICAL_ARCHITECTURE.md` describes the target design. This file records what exists and the
 decisions made along the way.
 
-## Built so far (Phase 1)
+## Built so far (Phases 1 and 2)
 
 ```
 backend/
@@ -13,6 +13,7 @@ backend/
     api/               routes and dependencies
     core/              settings, logging, errors, security middleware, frontend serving
     database/          engine, models, migrations, repositories
+    integrations/wazuh/  Manager and Indexer clients, normalisation
     schemas/           API contracts
     services/          application logic
   alembic/             database migrations
@@ -20,12 +21,12 @@ backend/
 frontend/src/
   app/                 router, providers
   components/          layout, navigation, common
-  features/            overview, settings, system status
+  features/            overview, alerts, integrations, settings, system status
   hooks/ services/ types/ utils/ styles/
 scripts/               setup, start, dev, check
 ```
 
-Tables: `settings` (non-secret values only) and `audit_logs`. Each later phase adds its own tables.
+Tables: `settings` (non-secret values only), `audit_logs` and `wazuh_connections`. Each later phase adds its own tables.
 
 ## Decisions
 
@@ -40,10 +41,21 @@ Tables: `settings` (non-secret values only) and `audit_logs`. Each later phase a
   validation errors never repeat the rejected input. Message text is not scanned, so never
   interpolate a credential into a message.
 - **Status is never assumed.** If the backend stops answering, dependent statuses become "Unknown".
+- **Wazuh 4.x only.** Version 5 has different indices and another schema. The Manager check rejects it.
+- **Certificate pinning.** The Manager's default certificate is self-signed and only valid for
+  `localhost`, so normal verification fails for remote servers. Trusting one chosen certificate
+  avoids pushing users to switch verification off.
+- **One connection of each kind.** `PUT /wazuh/connections/{kind}` replaces the
+  `POST /wazuh/connections` of the original design.
+- **Saved passwords stay with their server.** Changing the host or port requires the password again.
+- **Alerts are read live, not copied.** The `alerts` table arrives with correlation in Phase 5.
+- **Incomplete searches are errors.** Partial Indexer results would look like missing alerts.
 - **TypeScript 6.0.** `typescript-eslint` does not support TypeScript 7 yet.
 
 ## Still to do
 
-- Phase 2: secret storage, request size limits (before the first endpoint that accepts a body).
+- Phase 2: run `tests/live` against a real Wazuh 4.14 server.
+- Phase 5: `GET /wazuh/agents`, needed to choose authorised targets.
+- Later: an adapter for Wazuh 5.
 - Phase 4: check `Origin` on WebSocket connections; the current guard covers HTTP only.
 - Phase 11: the migrations folder is read from the source tree, so packaging must include it.

@@ -195,6 +195,8 @@ def test_certificate_is_required_for_certificate_modes(
         ("signed", "system", None, False),
         ("signed", "custom_ca", "ca", True),
         ("signed_wrong_host", "custom_ca", "ca", False),
+        # The Indexer certificate is only valid for the address used at installation.
+        ("signed_wrong_host", "pinned", "ca", True),
     ],
 )
 def test_tls_modes(

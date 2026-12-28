@@ -25,13 +25,13 @@ function StatusRow({ name, status, compact }: { name: string; status: StatusView
 
 export function Sidebar() {
   const { isCompact, canToggle, toggle } = useCompactSidebar();
-  const { health, backend, wazuhManager } = useSystemStatus();
+  const { health, backend, wazuhManager, wazuhIndexer } = useSystemStatus();
   const version = health.isError ? undefined : health.data?.version;
   const ToggleIcon = isCompact ? PanelLeftOpen : PanelLeftClose;
 
   return (
     <aside
-      className={`flex shrink-0 flex-col border-r border-line bg-sidebar ${isCompact ? "w-14" : "w-60"}`}
+      className={`flex shrink-0 flex-col border-r border-line bg-sidebar ${isCompact ? "w-14" : "w-64"}`}
     >
       <div
         className={`flex h-14 items-center gap-2.5 border-b border-line ${isCompact ? "justify-center" : "px-4"}`}
@@ -74,7 +74,8 @@ export function Sidebar() {
 
       <div className="space-y-2 border-t border-line p-3 text-[13px]">
         <StatusRow name="Backend" status={backend} compact={isCompact} />
-        <StatusRow name="Wazuh" status={wazuhManager} compact={isCompact} />
+        <StatusRow name="Wazuh Manager" status={wazuhManager} compact={isCompact} />
+        <StatusRow name="Wazuh Indexer" status={wazuhIndexer} compact={isCompact} />
         <div className={`flex items-center ${isCompact ? "justify-center" : "justify-between"}`}>
           {!isCompact && (
             <span className="font-mono text-xs text-muted">

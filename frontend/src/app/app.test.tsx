@@ -1,58 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { expect, test, vi } from "vitest";
-import { createQueryClient } from "@/app/query-client";
-import { routes } from "@/app/router";
+import { expect, test } from "vitest";
 import { NAV_ITEMS } from "@/components/navigation/nav-items";
-import type { Health, SystemInfo } from "@/types/api";
-
-const HEALTH: Health = {
-  status: "ok",
-  version: "0.1.0",
-  checked_at: "2026-01-01T00:00:00Z",
-  database: {
-    status: "ok",
-    message: "Reachable, schema up to date.",
-    schema_revision: "0001",
-    expected_revision: "0001",
-  },
-};
-const INFO: SystemInfo = {
-  name: "AI SOC Simulator",
-  version: "0.1.0",
-  started_at: "2026-01-01T00:00:00Z",
-  python_version: "3.13.0",
-  platform: "Linux",
-  sqlite_version: "3.50.0",
-  listen_address: "127.0.0.1:8420",
-  data_dir: "/data",
-  database_path: "/data/socsim.db",
-  integrations: {
-    wazuh_manager: { status: "not_configured" },
-    wazuh_indexer: { status: "not_configured" },
-    ai_provider: { status: "not_configured" },
-  },
-};
-
-const backend = { up: true, health: HEALTH };
-
-function renderApp(path = "/", health: Health | "down" = HEALTH) {
-  backend.up = health !== "down";
-  backend.health = health === "down" ? HEALTH : health;
-  vi.stubGlobal("fetch", async (url: string) => {
-    if (!backend.up) throw new TypeError("fetch failed");
-    return Response.json(url.endsWith("/health") ? backend.health : INFO);
-  });
-  const queryClient = createQueryClient();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
-    </QueryClientProvider>,
-  );
-  return queryClient;
-}
+import { backend, HEALTH, NOT_CONFIGURED, PASSED, renderApp } from "@/test/render-app";
 
 const row = (name: string) => screen.getByRole("row", { name: new RegExp(`^${name}`) });
 
@@ -65,11 +15,12 @@ test("overview shows the status reported by the backend", async () => {
 });
 
 test("a database problem is shown as degraded, not connected", async () => {
-  renderApp("/", {
+  backend.health = {
     ...HEALTH,
     status: "degraded",
     database: { ...HEALTH.database, status: "error", message: "Schema mismatch." },
-  });
+  };
+  renderApp();
   expect(await within(row("Backend")).findByText("Degraded")).toBeVisible();
   expect(within(row("Database")).getByText("Schema mismatch.")).toBeVisible();
 });
@@ -116,7 +67,8 @@ test("settings shows runtime values", async () => {
 });
 
 test("settings reports a backend failure", async () => {
-  renderApp("/settings", "down");
+  backend.up = false;
+  renderApp("/settings");
   expect(await screen.findByRole("alert")).toHaveTextContent("Settings could not be loaded");
 });
 
@@ -131,4 +83,13 @@ test("narrow windows always use the compact sidebar", () => {
   renderApp();
   expect(screen.getByRole("link", { name: "Scenarios" })).toHaveTextContent("");
   expect(screen.queryByRole("button", { name: /sidebar/ })).not.toBeInTheDocument();
+});
+
+test("overview shows the last Wazuh check, and links to setup when needed", async () => {
+  backend.checks = { manager: PASSED, indexer: NOT_CONFIGURED };
+  renderApp();
+  expect(await within(row("Wazuh Manager")).findByText("Check passed")).toBeVisible();
+  expect(within(row("Wazuh Manager")).getByText(/Connected to Wazuh 4\.14\.12\./)).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Open Integrations" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Integrations" })).toBeVisible();
 });

@@ -9,3 +9,7 @@
 - React application with sidebar navigation, a system status overview, and a settings page.
 - Loopback-only listening, host and origin checks, and redaction of secrets in logs.
 - Setup, start, development and check scripts.
+- Independent, read-only connections to the Wazuh 4.x Manager and Indexer, with checks, certificate
+  pinning and passwords in the desktop keyring.
+- SOC dashboard with alert search, severity counts, paging and a detail panel with the raw event.
+- Request size limit.

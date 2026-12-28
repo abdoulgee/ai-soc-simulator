@@ -21,12 +21,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { path: "/", label: "Overview", icon: LayoutDashboard },
-  {
-    path: "/soc",
-    label: "SOC Dashboard",
-    icon: ShieldAlert,
-    planned: { phase: 2, purpose: "Browse and filter alerts retrieved from your Wazuh Indexer." },
-  },
+  { path: "/soc", label: "SOC Dashboard", icon: ShieldAlert },
   {
     path: "/scenarios",
     label: "Scenarios",
@@ -51,12 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FileText,
     planned: { phase: 9, purpose: "Review scores and findings from completed exercises." },
   },
-  {
-    path: "/integrations",
-    label: "Integrations",
-    icon: Cable,
-    planned: { phase: 2, purpose: "Connect an existing Wazuh Manager and Wazuh Indexer." },
-  },
+  { path: "/integrations", label: "Integrations", icon: Cable },
   {
     path: "/ai-providers",
     label: "AI Providers",
