@@ -30,6 +30,7 @@ from app.database.repositories.audit import AuditRepository
 from app.engine.action_catalog import ActionCatalogue
 from app.engine.actions import create_catalogue
 from app.engine.exercise_store import ExerciseStore
+from app.engine.local_telemetry import FileMonitor
 from app.engine.orchestrator import ExerciseOrchestrator
 from app.engine.scenario_registry import ScenarioRegistry
 from app.services.ai import AiService
@@ -78,7 +79,9 @@ def create_app(
         ai_service = AiService(database, secrets, evaluations, actions)
         app.state.ai_service = ai_service
         store = ExerciseStore(database)
-        orchestrator = ExerciseOrchestrator(store, actions)
+        orchestrator = ExerciseOrchestrator(
+            store, actions, lambda: FileMonitor(settings.training_dir)
+        )
         app.state.exercise_service = ExerciseService(
             store, orchestrator, scenarios, wazuh_service, ai_service
         )

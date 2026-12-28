@@ -26,7 +26,7 @@ from app.engine.scenario_schema import (
 
 RULES_VERSION = 1
 
-Source = Literal["wazuh", "synthetic"]
+Source = Literal["wazuh", "local", "synthetic"]
 Level = Literal["excellent", "good", "developing", "beginning"]
 Outcome = Literal["correct", "missed", "incorrect"]
 
@@ -197,7 +197,8 @@ def _coverage(
 ) -> EvidenceCoverage:
     def matches(record: Record) -> bool:
         if isinstance(item, WazuhEvidence):
-            return record.source == "wazuh" and record.rule_id in item.rule_ids
+            rule_ids = {"wazuh": item.rule_ids, "local": item.local_rule_ids}
+            return record.rule_id in rule_ids.get(record.source, [])
         return record.source == "synthetic" and record.id in item.event_ids
 
     return EvidenceCoverage(

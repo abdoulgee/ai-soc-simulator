@@ -7,6 +7,8 @@ cancels a running handler. Database writes are never cut off halfway.
 import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,11 +16,20 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.exceptions import AppError
 from app.engine.action_catalog import ActionCatalogue, ActionFailed
+from app.engine.correlation import assess, executed_activities
 from app.engine.executor import SimulationExecutor
-from app.engine.exercise_store import ApprovalMode, ExerciseStore
+from app.engine.exercise_store import ApprovalMode, ExerciseStore, FoundAlert
 from app.engine.lifecycle import ACTIVE_STATUSES, ActionStatus, ExerciseStatus
+from app.engine.local_telemetry import (
+    INDEX,
+    POLL_SECONDS,
+    FileMonitor,
+    LocalAlert,
+    MonitorError,
+    MonitorSession,
+)
 from app.engine.safety_controller import Approved, ExecutionContext, Rejected, SafetyController
-from app.engine.scenario_schema import Scenario
+from app.engine.scenario_schema import Scenario, WazuhEvidence
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +53,7 @@ class _Run:
     scenario: Scenario
     approval_mode: ApprovalMode
     planned_by: str
+    uses_local_telemetry: bool
     authorised_targets: frozenset[str]
     deadline: float
     stop: asyncio.Event = field(default_factory=asyncio.Event)
@@ -59,9 +71,12 @@ class _Run:
 class ExerciseOrchestrator:
     """At most one exercise is active at a time."""
 
-    def __init__(self, store: ExerciseStore, catalogue: ActionCatalogue) -> None:
+    def __init__(
+        self, store: ExerciseStore, catalogue: ActionCatalogue, monitor: Callable[[], FileMonitor]
+    ) -> None:
         self._store = store
         self._catalogue = catalogue
+        self._monitor = monitor
         self._safety = SafetyController(catalogue)
         self._executor = SimulationExecutor()
         self._active: _Run | None = None
@@ -97,6 +112,7 @@ class ExerciseOrchestrator:
                 scenario=scenario,
                 approval_mode="manual" if exercise.approval_mode == "manual" else "automatic",
                 planned_by=exercise.planned_by,
+                uses_local_telemetry=exercise.telemetry_source == "local",
                 authorised_targets=targets,
                 deadline=time.monotonic() + scenario.execution_limits.maximum_duration_seconds,
             )
@@ -186,7 +202,8 @@ class ExerciseOrchestrator:
         code: str | None = None
         message: str | None = None
         try:
-            await self._simulate(run)
+            async with self._observed(run):
+                await self._simulate(run)
         except _Stopped:
             pass
         except _Failed as error:
@@ -217,6 +234,66 @@ class ExerciseOrchestrator:
                 logger.exception("The final state of the exercise could not be saved")
             finally:
                 self._active = None
+
+    @asynccontextmanager
+    async def _observed(self, run: _Run) -> AsyncIterator[None]:
+        """Watch for the activity from before the first action until just before the cleanup."""
+        if not run.uses_local_telemetry:
+            yield
+            return
+        try:
+            session = MonitorSession(self._monitor())
+        except MonitorError as error:
+            # Nothing has run yet. Without telemetry nobody could investigate it.
+            raise _Failed("telemetry_unavailable", str(error)) from error
+        is_over = asyncio.Event()
+        task = asyncio.create_task(self._watch(run, session, is_over))
+        try:
+            yield
+        finally:
+            is_over.set()
+            await task
+
+    async def _watch(self, run: _Run, session: MonitorSession, is_over: asyncio.Event) -> None:
+        def save(alerts: list[LocalAlert], is_complete: bool) -> None:
+            self._save_local_alerts(run, alerts, is_complete)
+
+        has_failed = False
+        is_last = False
+        while not is_last:
+            try:
+                await asyncio.wait_for(is_over.wait(), POLL_SECONDS)
+            except TimeoutError:
+                pass
+            is_last = is_over.is_set()  # then look once more, for the last action
+            session.check()
+            try:
+                await run_in_threadpool(session.save, save)
+            except Exception:
+                # The alerts are kept for the next attempt. The exercise itself goes on.
+                if not has_failed:
+                    logger.exception("Local alerts could not be saved")
+                has_failed = True
+
+    def _save_local_alerts(self, run: _Run, alerts: list[LocalAlert], is_complete: bool) -> None:
+        activities = executed_activities(self._store.get(run.exercise_id).actions, self._catalogue)
+        expected = {
+            rule_id
+            for item in run.scenario.expected_evidence
+            if isinstance(item, WazuhEvidence)
+            for rule_id in item.local_rule_ids
+        }
+        found = []
+        for alert in alerts:
+            match = assess(
+                alert.time, [alert.path],
+                rule_fits=alert.rule_id in expected, activities=activities,
+            )  # fmt: skip
+            if match:
+                found.append(
+                    FoundAlert(INDEX, alert.id, alert.time, match, alert.source, origin="local")
+                )
+        self._store.save_alerts(run.exercise_id, found, is_complete)
 
     async def _simulate(self, run: _Run) -> None:
         target = run.scenario.target_requirements

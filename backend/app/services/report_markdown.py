@@ -11,11 +11,15 @@ from datetime import datetime
 from app import APP_NAME
 from app.schemas.reports import Report
 
-SOURCES = {"wazuh": "Wazuh telemetry", "synthetic": "Synthetic telemetry"}
-MODES = {
-    "native": "Wazuh telemetry",
+SOURCES = {
+    "wazuh": "Wazuh telemetry",
+    "local": "Local telemetry",
+    "synthetic": "Synthetic telemetry",
+}
+ORIGINS = {
+    "wazuh": "Wazuh telemetry",
+    "local": "Local telemetry (detected by this application, not by Wazuh)",
     "synthetic": "Synthetic telemetry (invented training records)",
-    "mixed": "Wazuh telemetry and synthetic telemetry (invented training records)",
 }
 OUTCOMES = {
     "correct": "Correct findings",
@@ -50,7 +54,7 @@ def to_markdown(report: Report) -> str:
                 f"Simulation ended: {_time(report.simulation_ended_at)}",
                 f"Findings submitted: {_time(report.submitted_at)}",
                 f"Duration: {_duration(report.duration_seconds)}",
-                f"Evidence comes from: {MODES[report.telemetry_mode]}",
+                f"Evidence comes from: {_origins(report)}",
                 *([f"Wazuh agent: {inline(report.agent_name)}"] if report.agent_name else []),
                 f"Scenario version {report.scenario_version}, scoring rules version "
                 f"{report.rules_version}",
@@ -142,6 +146,13 @@ def to_markdown(report: Report) -> str:
         f"Created by {APP_NAME} for training. This is not a report of a real incident.",
     ]
     return "\n\n".join(parts) + "\n"
+
+
+def _origins(report: Report) -> str:
+    origins = [report.telemetry_source] if report.telemetry_source else []
+    if report.telemetry_mode != "native":
+        return " and ".join(ORIGINS[item] for item in (*origins, "synthetic"))
+    return " and ".join(ORIGINS[item] for item in origins)
 
 
 def _list(items: Iterable[str]) -> str:

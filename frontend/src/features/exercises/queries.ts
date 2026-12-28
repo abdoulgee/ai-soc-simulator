@@ -8,6 +8,7 @@ import type {
   ExerciseCommand,
   ExerciseDetail,
   PlannedBy,
+  TelemetrySource,
 } from "@/types/api";
 
 const LIST = ["exercises"];
@@ -35,12 +36,13 @@ interface AlertSearch {
   error: Error | null;
 }
 
-/** Stored alerts, plus a new search while more alerts can still arrive. */
+/** Stored alerts, plus a new search in Wazuh while more alerts can still arrive. */
 export function useExerciseAlerts(id: string) {
   return useQuery({
     queryKey: [...LIST, id, "alerts"],
     queryFn: async ({ signal }): Promise<AlertSearch> => {
       const alerts = await api.exerciseAlerts(id, signal);
+      if (alerts.origin === "local") return { alerts, error: null };
       const { checked_at: checked, window_end: end } = alerts;
       const isFinal = checked !== null && Date.parse(checked) >= Date.parse(end);
       if (isFinal) return { alerts, error: null };
@@ -51,7 +53,11 @@ export function useExerciseAlerts(id: string) {
         return { alerts, error: error instanceof Error ? error : new Error(String(error)) };
       }
     },
-    refetchInterval: ({ state }) => (state.data?.alerts.is_open ? 15_000 : false),
+    refetchInterval: ({ state }) => {
+      const alerts = state.data?.alerts;
+      if (!alerts?.is_open) return false;
+      return alerts.origin === "local" ? 2_000 : 15_000;
+    },
   });
 }
 
@@ -81,6 +87,7 @@ function useStoreExercise() {
 interface StartInput {
   mode: ApprovalMode;
   plannedBy: PlannedBy;
+  source?: TelemetrySource;
   confirmed: boolean;
   /** Gives up waiting for the AI plan, which discards the exercise. */
   signal?: AbortSignal;
@@ -90,8 +97,8 @@ export function useStartExercise(scenarioId: string) {
   const store = useStoreExercise();
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: async ({ mode, plannedBy, confirmed, signal }: StartInput) => {
-      const { id } = await api.createExercise(scenarioId, mode, plannedBy);
+    mutationFn: async ({ mode, plannedBy, source, confirmed, signal }: StartInput) => {
+      const { id } = await api.createExercise(scenarioId, mode, plannedBy, source);
       try {
         return await api.startExercise(id, confirmed, plannedBy, signal);
       } catch (error) {

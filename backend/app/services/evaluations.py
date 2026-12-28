@@ -12,7 +12,7 @@ from app.database.models import Exercise, Investigation, utc_now
 from app.database.repositories.audit import AuditRepository
 from app.database.repositories.exercises import ExerciseRepository
 from app.engine.scenario_schema import Scenario
-from app.engine.scoring import Record, evaluate
+from app.engine.scoring import Record, Source, evaluate
 from app.schemas.evaluations import Evaluation
 from app.schemas.exercises import synthetic_records
 
@@ -78,6 +78,12 @@ def exercise_records(session: Session, exercise: Exercise) -> list[Record]:
         rule_id = str(rule.get("id", ""))
         label = str(rule.get("description") or "Alert without a description")
         records.append(
-            Record("wazuh", str(alert.id), f"{label} (rule {rule_id})", alert.alert_time, rule_id)
+            Record(
+                cast(Source, alert.origin),
+                str(alert.id),
+                f"{label} (rule {rule_id})",
+                alert.alert_time,
+                rule_id,
+            )
         )
     return records

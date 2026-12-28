@@ -23,8 +23,8 @@ class AlertAgent(BaseModel):
 
 
 class Alert(BaseModel):
-    # Where the record came from. Synthetic training records will use their own value.
-    origin: Literal["wazuh"] = "wazuh"
+    # Who detected it: the user's Wazuh, or this application. Synthetic records are not alerts.
+    origin: Literal["wazuh", "local"] = "wazuh"
     index: str
     document_id: str
     alert_id: str | None

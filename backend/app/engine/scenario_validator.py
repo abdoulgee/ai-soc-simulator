@@ -7,8 +7,9 @@ import yaml
 from pydantic import ValidationError
 
 from app.engine.action_catalog import ActionCatalogue
+from app.engine.local_telemetry import LOCAL_RULE_IDS
 from app.engine.safety_controller import ExecutionContext, Rejected, SafetyController
-from app.engine.scenario_schema import Scenario, plan_problems
+from app.engine.scenario_schema import Scenario, WazuhEvidence, plan_problems
 
 MAX_FILE_BYTES = 256 * 1024
 
@@ -83,6 +84,13 @@ def check_actions(scenario: Scenario, catalogue: ActionCatalogue) -> list[Scenar
         ScenarioProblem("allowed_action_ids", f"{action_id} is not a registered action.")
         for action_id in scenario.allowed_action_ids
         if catalogue.get(action_id) is None
+    ]
+    problems += [
+        ScenarioProblem(f"expected_evidence.{index}", f"{rule_id} is not a local rule.")
+        for index, item in enumerate(scenario.expected_evidence)
+        if isinstance(item, WazuhEvidence)
+        for rule_id in item.local_rule_ids
+        if rule_id not in LOCAL_RULE_IDS
     ]
     if problems:
         return problems

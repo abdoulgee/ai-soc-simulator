@@ -3,26 +3,26 @@ import { TextField } from "@/components/common/Field";
 import { Panel } from "@/components/common/Panel";
 import type { EvidenceMarks } from "@/features/exercises/EvidenceCheckbox";
 import { useExerciseAlerts } from "@/features/exercises/queries";
+import { SOURCES } from "@/features/scenarios/labels";
 import type { EvidenceLink, ExerciseDetail } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
 interface Record {
   title: string;
   time: string | null;
-  source: string;
 }
 
 interface Props {
   evidence: EvidenceLink[];
   records: ExerciseDetail["synthetic_records"];
   exerciseId: string;
-  usesWazuh: boolean;
+  hasAlerts: boolean;
   marks: EvidenceMarks;
   onComment: (link: EvidenceLink, comment: string) => void;
 }
 
 export function MarkedEvidence(props: Props) {
-  return props.usesWazuh ? <WithAlerts {...props} /> : <List {...props} alerts={undefined} />;
+  return props.hasAlerts ? <WithAlerts {...props} /> : <List {...props} alerts={undefined} />;
 }
 
 function WithAlerts(props: Props) {
@@ -40,14 +40,12 @@ function List({ evidence, records, alerts, marks, onComment }: ListProps) {
       return {
         title: record?.title ?? "Unknown record",
         time: record?.timestamp ?? null,
-        source: "Synthetic",
       };
     }
     const alert = alerts?.find((item) => String(item.id) === id)?.alert;
     return {
-      title: alert?.rule.description ?? "Wazuh alert",
+      title: alert?.rule.description ?? "Alert",
       time: alert?.timestamp ?? null,
-      source: "Wazuh",
     };
   }
 
@@ -67,7 +65,7 @@ function List({ evidence, records, alerts, marks, onComment }: ListProps) {
             <li key={`${link.source}/${link.id}`} className="space-y-2 px-4 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <p>
-                  {record.title} <span className="text-muted">({record.source})</span>
+                  {record.title} <span className="text-muted">({SOURCES[link.source]})</span>
                 </p>
                 {record.time && (
                   <p className="font-mono text-[13px] text-muted">{formatDateTime(record.time)}</p>

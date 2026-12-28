@@ -15,7 +15,7 @@ backend/
                        instance lock
     database/          engine, models, migrations, repositories
     engine/            scenarios, action catalogue, safety controller, executor, orchestrator,
-                       alert correlation
+                       alert correlation, local telemetry
       actions/         reviewed handlers, the only code that acts on the computer
     scenarios/         built-in scenario files
     ai/                provider interface, adapters, planner and coach
@@ -60,9 +60,26 @@ scenario action_plan -> SafetyController -> approval (manual mode) -> SafetyCont
 does the same. After a crash, the next start cleans up and marks the exercise as cancelled. Nothing
 is ever resumed automatically.
 
+## Where alerts come from
+
+Each exercise that acts on this computer has one source, fixed when it is created: `local` or `wazuh`.
+
+**Local telemetry** (`engine/local_telemetry.py`) watches the training directory during the exercise.
+
+- It only reads. It ignores symbolic links, subdirectories and everything outside that directory.
+- It is told nothing about the simulation. An alert exists only because the disk changed. If an action
+  fails, there is no alert.
+- It begins before the first action and ends after the last one, before the cleanup.
+- If it cannot begin, the exercise fails with `telemetry_unavailable` and nothing runs. If it cannot
+  read later, the exercise page says that alerts may be missing.
+- Alerts have their own rule IDs, `origin: "local"`, no rule level and no log line, because there is
+  none. The complete observation is stored in `exercise_alerts` and is shown as the raw event.
+
+**Wazuh** alerts are searched in the Indexer, as described next.
+
 ## How alerts are related to an exercise
 
-The search covers one agent, from the start of the exercise until 10 minutes after its end, or until
+Both sources use the same table of matches. With Wazuh, the search covers one agent, from the start of the exercise until 10 minutes after its end, or until
 the next Wazuh exercise starts. Being in that window is never enough. An alert must also match:
 
 | Match | The alert names an account or file that the exercise used | Its rule is expected by the scenario |
@@ -151,6 +168,12 @@ one place that starts a program, a trusted origin for every change, and no crash
 - **Protection from other websites.** The `Host` header must be local (DNS rebinding), and
   state-changing requests from an unknown `Origin` are rejected (CSRF). A content security policy
   blocks external resources. Fonts are bundled.
+- **Local telemetry is the default.** The original design needed a Wazuh server for every real alert.
+  That server needs more memory and disk space than many laptops have. The application now detects
+  the activity of its own exercises. It is no replacement for a SIEM: it watches nothing between
+  exercises and nothing but its own training directory.
+- **No daemon, no root, no file events.** Checking a small directory twice a second needs no extra
+  dependency and no permission.
 - **Synchronous SQLAlchemy.** Database routes are plain `def` functions, which FastAPI runs in a
   thread pool. Async code must use `run_in_threadpool` for database work.
 - **Secrets in logs.** Log and audit fields with sensitive names are redacted at any depth, and

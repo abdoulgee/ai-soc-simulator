@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Any, Literal, Self
+from typing import Any, Literal, Self, cast
 
 from pydantic import BaseModel, Field
 
@@ -7,7 +7,7 @@ from app.database.models import Exercise
 from app.engine.action_catalog import ActionCatalogue
 from app.engine.correlation import Confidence, Reason
 from app.engine.lifecycle import ActionStatus, ExerciseStatus
-from app.engine.scenario_schema import Scenario, Severity, TelemetryMode
+from app.engine.scenario_schema import Scenario, Severity, TelemetryMode, TelemetrySource
 from app.schemas.alerts import AlertDetail
 from app.schemas.investigations import InvestigationStatus, investigation_status
 
@@ -20,6 +20,8 @@ class ExerciseInput(BaseModel):
     approval_mode: Literal["automatic", "manual"] = "automatic"
     # "ai" lets the AI provider vary the plan within the scenario's rules.
     planned_by: PlannedBy = "scenario"
+    # Who detects the activity. Without a choice, the scenario's first possibility.
+    telemetry_source: TelemetrySource | None = None
 
 
 class StartInput(BaseModel):
@@ -82,7 +84,8 @@ class RelatedAlert(BaseModel):
 
 
 class ExerciseAlerts(BaseModel):
-    agent_id: str
+    origin: TelemetrySource
+    agent_id: str | None  # only with Wazuh
     agent_name: str | None
     window_start: datetime
     window_end: datetime
@@ -95,6 +98,7 @@ class ExerciseAlerts(BaseModel):
 class ExerciseDetail(ExerciseSummary):
     description: str
     telemetry_mode: TelemetryMode
+    telemetry_source: TelemetrySource | None
     approval_mode: Literal["automatic", "manual"]
     planned_by: PlannedBy
     plan_summary: str | None  # the AI model's own words
@@ -122,6 +126,7 @@ class ExerciseDetail(ExerciseSummary):
             **dict(ExerciseSummary.from_exercise(exercise)),
             description=scenario.description,
             telemetry_mode=scenario.telemetry_mode,
+            telemetry_source=telemetry_source(exercise),
             approval_mode="manual" if exercise.approval_mode == "manual" else "automatic",
             planned_by="ai" if exercise.planned_by == "ai" else "scenario",
             plan_summary=exercise.plan_summary,
@@ -129,6 +134,10 @@ class ExerciseDetail(ExerciseSummary):
             actions=actions,
             synthetic_records=synthetic_records(scenario, exercise.started_at),
         )
+
+
+def telemetry_source(exercise: Exercise) -> TelemetrySource | None:
+    return cast(TelemetrySource | None, exercise.telemetry_source)
 
 
 def synthetic_records(scenario: Scenario, started_at: datetime | None) -> list[SyntheticRecord]:

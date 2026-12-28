@@ -8,7 +8,7 @@ import { useExercises } from "@/features/exercises/queries";
 import { LEVELS } from "@/features/investigations/labels";
 import { Performance } from "@/features/reports/Performance";
 import { useReports } from "@/features/reports/queries";
-import { TELEMETRY_MODES } from "@/features/scenarios/labels";
+import { exerciseTelemetry } from "@/features/scenarios/labels";
 import type { ReportSummary } from "@/types/api";
 import { formatDateTime, formatDuration } from "@/utils/format";
 
@@ -91,7 +91,7 @@ function ReportList({ reports }: { reports: ReportSummary[] }) {
                   </td>
                   <td className={`${CELL} whitespace-nowrap`}>{report.score} of 100</td>
                   <td className={CELL}>{LEVELS[report.level]}</td>
-                  <td className={CELL}>{TELEMETRY_MODES[report.telemetry_mode].label}</td>
+                  <td className={CELL}>{exerciseTelemetry(report)}</td>
                 </tr>
               ))}
             </tbody>

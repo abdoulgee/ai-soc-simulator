@@ -4,7 +4,7 @@
 
 AI SOC Simulator is an open-source cybersecurity training platform designed to simulate the workflow of a Security Operations Center (SOC).
 
-It combines controlled attack simulation, AI-assisted scenario execution, Wazuh SIEM integration, and analyst performance evaluation in one standalone application.
+It combines controlled attack simulation, AI-assisted scenario execution, local detection, optional Wazuh SIEM integration, and analyst performance evaluation in one standalone application.
 
 The goal is to provide a practical environment where users can experience the complete SOC investigation process without needing an enterprise security operations environment.
 
@@ -25,19 +25,19 @@ Traditional labs can also require complicated infrastructure, preconfigured virt
 
 ## 3. The Solution
 
-AI SOC Simulator provides a local application that connects to a user's existing Wazuh installation.
+AI SOC Simulator provides a local application that detects the activity of its own exercises. It can also connect to a user's existing Wazuh installation.
 
 It creates controlled security exercises in which AI agents act as simulated adversaries, while the user acts as the SOC analyst.
 
-The application coordinates the exercise, monitors telemetry, presents relevant Wazuh alerts, and evaluates the user's investigation.
+The application coordinates the exercise, monitors telemetry, presents relevant alerts, and evaluates the user's investigation.
 
 ## 4. How the Product Works
 
 ### Stage 1 — Environment Connection
 
-The user opens the application and connects an existing Wazuh deployment.
+The user opens the application. Local telemetry needs no preparation.
 
-The application verifies:
+Connecting an existing Wazuh deployment is optional. If the user does, the application verifies:
 - Wazuh Manager API connectivity.
 - Wazuh Indexer API connectivity.
 - Authentication.
@@ -72,9 +72,13 @@ Instead, it proposes actions from a predefined catalogue. A safety controller va
 
 The simulation engine executes approved actions through restricted local execution adapters.
 
-### Stage 4 — Wazuh Detection
+### Stage 4 — Detection
 
-When the scenario uses native endpoint telemetry, the target Linux endpoint must already have a properly configured Wazuh agent.
+A scenario with native activity uses one of two sources.
+
+**Local telemetry:** while the exercise runs, the application watches for the activity with a small set of fixed, read-only rules. Its alerts are labelled as local telemetry and never as Wazuh alerts.
+
+**Wazuh telemetry:** the target Linux endpoint must already have a properly configured Wazuh agent.
 
 Wazuh collects the activity and produces its own alerts.
 
@@ -128,9 +132,9 @@ Controls scenario execution, action scheduling, execution limits, cancellation, 
 
 Provides AI-assisted scenario planning and controlled action proposals.
 
-### D. Wazuh Integration
+### D. Telemetry
 
-Connects to the user's Wazuh Manager and Indexer APIs to retrieve alerts and relevant security information.
+Detects the activity of an exercise locally, or connects to the user's Wazuh Manager and Indexer APIs to retrieve alerts and relevant security information.
 
 ### E. Investigation Workspace
 
@@ -156,7 +160,7 @@ Stores built-in and future community-created training scenarios.
 ## 7. Product Goals
 
 1. Make practical SOC training accessible on a local machine.
-2. Integrate with real Wazuh deployments.
+2. Work without extra servers, and integrate with real Wazuh deployments.
 3. Simulate controlled adversarial behaviour.
 4. Give analysts realistic investigation experience.
 5. Evaluate investigations objectively.
@@ -186,13 +190,13 @@ The application should be designed so that other Linux distributions can be supp
 The first usable release must allow a user to:
 
 1. Launch the standalone application.
-2. Configure an existing Wazuh connection.
+2. Use local telemetry, or configure an existing Wazuh connection.
 3. Test the connection.
 4. View actual Wazuh alerts.
 5. Select a built-in scenario.
 6. Start and stop a controlled exercise.
 7. Execute approved local simulation actions.
-8. Correlate relevant Wazuh alerts with the exercise.
+8. Correlate relevant alerts with the exercise.
 9. Investigate alerts.
 10. Submit an investigation.
 11. Receive a score and evaluation report.

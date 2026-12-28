@@ -9,7 +9,7 @@ Start from an existing file:
 | File | Shows |
 | --- | --- |
 | `ssh-login-attempts.yaml` | Native activity, detected by Wazuh |
-| `unexpected-file-changes.yaml` | Native activity with automatic cleanup |
+| `unexpected-file-changes.yaml` | Native activity, detected by the application or by Wazuh, with automatic cleanup |
 | `stolen-account.yaml`, `unfamiliar-web-file.yaml`, `quiet-connections.yaml` | Synthetic records only, no Wazuh needed |
 
 ## Fields
@@ -24,14 +24,14 @@ Start from an existing file:
 | `telemetry_mode` | `native`, `synthetic` or `mixed` |
 | `risk_level` | `none` (synthetic only), `low` or `medium`. High-risk scenarios are not supported. |
 | `safety_notes` | Everything that happens on the user's computer, in plain language. Being honest here matters more than keeping the scenario a surprise. |
-| `target_requirements` | The only target is `local_endpoint`. `setup` lists what the user must prepare. |
+| `target_requirements` | The only target is `local_endpoint`. `setup` lists what the user must prepare for Wazuh. |
 | `required_wazuh_sources` | Log sources that Wazuh must collect |
 | `allowed_action_ids` | Registered actions that may run. Never commands. |
 | `action_plan` | The actions to run, in order. Each has an `action_id`, its `parameters` and `delay_seconds` to wait first. Part of the hidden ground truth. |
 | `ai_planning` | Optional. What an AI model may vary. See below. |
 | `execution_limits` | `maximum_duration_seconds` (60 to 3600) and `maximum_actions` (0 to 50) |
 | `cleanup_policy` | `mode` is `none` or `automatic`, with a `description` |
-| `expected_evidence` | What the analyst should find: Wazuh `rule_ids`, or synthetic `event_ids` |
+| `expected_evidence` | What the analyst should find: Wazuh `rule_ids` with optional `local_rule_ids`, or synthetic `event_ids` |
 | `synthetic_events` | Invented records |
 | `analyst_tasks` | Questions: `single_choice`, `multiple_choice` or `text` |
 | `evaluation_rubric` | The ground truth: `summary`, `criteria` and `penalties` |
@@ -50,6 +50,22 @@ rejected when the file is loaded. A new action needs a reviewed handler in
 `backend/app/engine/actions`; a scenario file cannot add one.
 
 OpenSSH slows down clients that fail repeatedly. Leave at least 8 seconds between login attempts.
+
+## Local telemetry
+
+A native scenario can work without Wazuh when the application itself can detect its activity. Add
+`local_rule_ids` next to `rule_ids` in **every** Wazuh evidence item, or in none. Users can then choose
+the source, and local telemetry is the default.
+
+| Local rule | Reports | ATT&CK |
+| --- | --- | --- |
+| `local-file-added` | A new file in the training directory | |
+| `local-file-modified` | Different content in a file | T1565.001 |
+| `local-file-deleted` | A deleted file | T1070.004, T1485 |
+
+The directory is checked twice a second, so quicker changes to one file count as one. The scenario's
+texts, answers and explanations must be true for both sources. The rules are in
+`backend/app/engine/local_telemetry.py`; a scenario file cannot add one.
 
 ## AI variations
 

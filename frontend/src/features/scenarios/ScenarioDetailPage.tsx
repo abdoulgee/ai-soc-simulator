@@ -12,7 +12,9 @@ import {
   CATEGORIES,
   DIFFICULTIES,
   RISK_LEVELS,
-  TELEMETRY_MODES,
+  SOURCES,
+  telemetryDescription,
+  telemetryLabel,
 } from "@/features/scenarios/labels";
 import { useScenario } from "@/features/scenarios/queries";
 import { useSystemStatus } from "@/features/system/queries";
@@ -31,11 +33,17 @@ function List({ items }: { items: ReactNode[] }) {
 
 function Requirements({ scenario }: { scenario: ScenarioDetail }) {
   const { wazuhManager, wazuhIndexer } = useSystemStatus();
-  if (!scenario.requires_wazuh) {
+  const sources = scenario.telemetry_sources;
+  if (!sources.includes("wazuh")) {
     return <p className="p-4">None. This exercise works without Wazuh.</p>;
   }
   return (
     <>
+      {sources.includes("local") && (
+        <p className="border-b border-line p-4">
+          None with local telemetry. The rest is needed only if you choose Wazuh telemetry.
+        </p>
+      )}
       <div className="space-y-2 border-b border-line p-4">
         <div className="flex justify-between gap-3">
           Wazuh Manager <StatusIndicator {...wazuhManager} />
@@ -67,7 +75,7 @@ function History({ scenarioId }: { scenarioId: string }) {
 }
 
 function Details({ scenario }: { scenario: ScenarioDetail }) {
-  const mode = TELEMETRY_MODES[scenario.telemetry_mode];
+  const { telemetry_mode: mode, telemetry_sources: detectors } = scenario;
   const runsActions = scenario.maximum_actions > 0;
   return (
     <div className="grid max-w-7xl items-start gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -78,11 +86,11 @@ function Details({ scenario }: { scenario: ScenarioDetail }) {
         </Panel>
         <Panel title="Evidence to look for">
           <List
-            items={scenario.expected_evidence.map(({ source, description }) => (
+            items={scenario.expected_evidence.map(({ sources, description }) => (
               <>
                 {description}{" "}
                 <span className="text-muted">
-                  ({source === "wazuh" ? "Wazuh telemetry" : "Synthetic telemetry"})
+                  ({sources.map((source) => SOURCES[source]).join(" or ")} telemetry)
                 </span>
               </>
             ))}
@@ -106,7 +114,10 @@ function Details({ scenario }: { scenario: ScenarioDetail }) {
               { term: "Difficulty", value: DIFFICULTIES[scenario.difficulty] },
               { term: "Category", value: CATEGORIES[scenario.category] },
               { term: "Duration", value: `About ${scenario.estimated_minutes} minutes` },
-              { term: "Telemetry", value: `${mode.label}. ${mode.description}` },
+              {
+                term: "Telemetry",
+                value: `${telemetryLabel(mode, detectors)}. ${telemetryDescription(mode, detectors)}`,
+              },
               { term: "Version", value: String(scenario.version), mono: true },
             ]}
           />

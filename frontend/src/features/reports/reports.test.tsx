@@ -18,14 +18,15 @@ const report = (id: string, score: number, changes: Partial<ReportSummary> = {})
 
 test("lists reports, filters them and opens one", async () => {
   backend.reports = [
-    report("a", 95),
+    report("a", 95, { telemetry_mode: "native", telemetry_source: "local" }),
     report("b", 40, { scenario_name: "File scenario", level: "beginning" }),
   ];
   renderApp("/reports");
   const table = within(await screen.findByRole("table", { name: "Reports, newest first" }));
   expect(table.getByText("95 of 100")).toBeVisible();
   expect(table.getAllByText("20:05")).toHaveLength(2);
-  expect(table.getAllByText("Synthetic telemetry")).toHaveLength(2);
+  expect(table.getByText("Local telemetry")).toBeVisible();
+  expect(table.getByText("Synthetic telemetry")).toBeVisible();
 
   await userEvent.type(screen.getByLabelText("Scenario"), "file");
   expect(screen.getByText("1 of 2 reports")).toBeVisible();
@@ -81,7 +82,7 @@ test("a report shows the work, the origin of evidence, and AI text as such", asy
   expect(evidence.getByText("(Synthetic)")).toBeVisible();
   expect(evidence.getByText("(Wazuh)")).toBeVisible();
   expect(evidence.getByText("<b>odd</b>")).toBeVisible();
-  expect(screen.getByText(/Recorded by this application, not by Wazuh/)).toBeVisible();
+  expect(screen.getByText(/The simulation’s own record. It is not telemetry/)).toBeVisible();
   expect(screen.getByText(/Written by the AI model/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Download as Markdown" })).toHaveAttribute(
     "href",

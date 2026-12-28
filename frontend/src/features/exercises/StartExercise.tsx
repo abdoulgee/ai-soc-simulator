@@ -6,7 +6,7 @@ import { Panel } from "@/components/common/Panel";
 import { useStartExercise } from "@/features/exercises/queries";
 import { useEndpoint } from "@/features/integrations/queries";
 import { useSystemStatus } from "@/features/system/queries";
-import type { ApprovalMode, PlannedBy, ScenarioDetail } from "@/types/api";
+import type { ApprovalMode, PlannedBy, ScenarioDetail, TelemetrySource } from "@/types/api";
 
 const MODES: { value: ApprovalMode; label: string; hint: string }[] = [
   {
@@ -31,6 +31,19 @@ const PLANS: { value: PlannedBy; label: string; hint: string }[] = [
     value: "ai",
     label: "Variation written by AI",
     hint: "An AI model chooses details and timing within the limits of this scenario. It receives the scenario description, not your data.",
+  },
+];
+
+const SOURCES: { value: TelemetrySource; label: string; hint: string }[] = [
+  {
+    value: "local",
+    label: "Local telemetry",
+    hint: "This application watches for the activity while the exercise runs. Nothing else is needed.",
+  },
+  {
+    value: "wazuh",
+    label: "Wazuh telemetry",
+    hint: "Your own Wazuh detects the activity. It must be connected and set up.",
   },
 ];
 
@@ -77,6 +90,7 @@ function Options<T extends string>({
 
 export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
   const [mode, setMode] = useState<ApprovalMode>("automatic");
+  const [source, setSource] = useState<TelemetrySource | undefined>(scenario.telemetry_sources[0]);
   const [chosenPlan, setChosenPlan] = useState<PlannedBy>("scenario");
   const waiting = useRef<AbortController>(null);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -84,6 +98,7 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
   const integrations = useSystemStatus().info.data?.integrations;
 
   const runsActions = scenario.maximum_actions > 0;
+  const usesWazuh = source === "wazuh";
   const aiState = integrations?.ai_provider.state;
   const canUseAi = aiState !== undefined && !["not_configured", "disabled"].includes(aiState);
   const plannedBy = canUseAi ? chosenPlan : "scenario";
@@ -91,7 +106,7 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
 
   function begin(confirmed: boolean) {
     waiting.current = new AbortController();
-    start.mutate({ mode, plannedBy, confirmed, signal: waiting.current.signal });
+    start.mutate({ mode, plannedBy, source, confirmed, signal: waiting.current.signal });
   }
 
   const wazuhIsReady =
@@ -99,9 +114,9 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
     integrations.wazuh_indexer.state === "check_passed";
   const endpoint = useEndpoint().data?.chosen;
   let blocker: string | null = null;
-  if (scenario.requires_wazuh && !wazuhIsReady) {
+  if (usesWazuh && !wazuhIsReady) {
     blocker = "Both Wazuh connections must pass their check first. See Requirements below.";
-  } else if (scenario.requires_wazuh && !endpoint) {
+  } else if (usesWazuh && !endpoint) {
     blocker = "Choose the Wazuh agent of this computer first.";
   }
 
@@ -115,6 +130,15 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
             options={MODES}
             value={mode}
             onChange={setMode}
+          />
+        )}
+        {source && scenario.telemetry_sources.length > 1 && (
+          <Options
+            legend="Alerts come from"
+            name="telemetry-source"
+            options={SOURCES}
+            value={source}
+            onChange={setSource}
           />
         )}
         {scenario.supports_ai_planning && (
@@ -143,7 +167,7 @@ export function StartExercise({ scenario }: { scenario: ScenarioDetail }) {
             </Link>
           </p>
         )}
-        {scenario.requires_wazuh && endpoint && (
+        {usesWazuh && endpoint && (
           <p className="text-muted">
             Monitored by the Wazuh agent <span className="text-ink">{endpoint.name}</span>.
           </p>

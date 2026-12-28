@@ -87,8 +87,12 @@ def set_delays(client: TestClient, seconds: float) -> None:
         registry._scenarios[key] = scenario.model_copy(update={"action_plan": plan})
 
 
-def create(client: TestClient, scenario: str, mode: str = "automatic") -> str:
-    response = client.post(URL, json={"scenario_id": scenario, "approval_mode": mode})
+def create(
+    client: TestClient, scenario: str, mode: str = "automatic", source: str | None = None
+) -> str:
+    response = client.post(
+        URL, json={"scenario_id": scenario, "approval_mode": mode, "telemetry_source": source}
+    )
     assert response.status_code == 201, response.text
     return str(response.json()["id"])
 
@@ -161,9 +165,10 @@ def test_native_exercise_needs_working_wazuh(
         "indexer": ConnectionCheck(state="check_failed"),
     }
     monkeypatch.setattr(WazuhService, "checks", lambda _: states)
-    exercise = create(client, FILES)
-    error = post(client, f"{exercise}/start", {"confirm_local_activity": True}, 409)["error"]
-    assert error["code"] == "wazuh_not_ready"
+    for scenario, source in ((NATIVE, None), (FILES, "wazuh")):
+        exercise = create(client, scenario, source=source)
+        error = post(client, f"{exercise}/start", {"confirm_local_activity": True}, 409)["error"]
+        assert error["code"] == "wazuh_not_ready"
     assert recorder.ran == []
 
 

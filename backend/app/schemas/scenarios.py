@@ -17,6 +17,8 @@ from app.engine.scenario_schema import (
     Scenario,
     Task,
     TelemetryMode,
+    TelemetrySource,
+    WazuhEvidence,
 )
 
 
@@ -31,6 +33,8 @@ class ScenarioSummary(BaseModel):
     telemetry_mode: TelemetryMode
     risk_level: RiskLevel
     objectives: list[str]
+    # Who can detect the activity, the default first. Empty for synthetic scenarios.
+    telemetry_sources: list[TelemetrySource]
     requires_wazuh: bool
 
     @classmethod
@@ -39,7 +43,7 @@ class ScenarioSummary(BaseModel):
 
 
 class EvidencePreview(BaseModel):
-    source: Literal["wazuh", "synthetic"]
+    sources: list[Literal["wazuh", "local", "synthetic"]]
     description: str
 
 
@@ -72,7 +76,7 @@ class PermittedAction(BaseModel):
 
 class ScenarioDetail(ScenarioSummary):
     description: str
-    setup: list[str]
+    setup: list[str]  # only with Wazuh
     required_wazuh_sources: list[str]
     permitted_actions: list[PermittedAction]
     maximum_duration_seconds: int
@@ -104,7 +108,12 @@ class ScenarioDetail(ScenarioSummary):
             safety_notes=scenario.safety_notes,
             cleanup=scenario.cleanup_policy.description,
             expected_evidence=[
-                EvidencePreview(source=item.source, description=item.description)
+                EvidencePreview(
+                    sources=[*scenario.telemetry_sources]
+                    if isinstance(item, WazuhEvidence)
+                    else ["synthetic"],
+                    description=item.description,
+                )
                 for item in scenario.expected_evidence
             ],
             tasks=[TaskOutput.from_task(task) for task in scenario.analyst_tasks],
@@ -114,7 +123,7 @@ class ScenarioDetail(ScenarioSummary):
 def _summary_fields(scenario: Scenario) -> dict[str, Any]:
     names = ScenarioSummary.model_fields.keys() - {"requires_wazuh"}
     return {name: getattr(scenario, name) for name in names} | {
-        "requires_wazuh": scenario.telemetry_mode != "synthetic"
+        "requires_wazuh": scenario.telemetry_sources == ["wazuh"]
     }
 
 

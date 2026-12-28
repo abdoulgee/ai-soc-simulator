@@ -6,7 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.engine.lifecycle import ActionStatus
-from app.engine.scenario_schema import Category, Difficulty, TelemetryMode
+from app.engine.scenario_schema import Category, Difficulty, TelemetryMode, TelemetrySource
 from app.engine.scoring import CategoryScore, Level, Source
 from app.schemas.ai import Coaching
 from app.schemas.evaluations import Evaluation
@@ -22,6 +22,7 @@ class ReportSummary(BaseModel):
     category: Category
     difficulty: Difficulty
     telemetry_mode: TelemetryMode
+    telemetry_source: TelemetrySource | None
     started_at: datetime
     submitted_at: datetime
     duration_seconds: int  # from the start of the exercise to the submission

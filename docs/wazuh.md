@@ -1,15 +1,16 @@
 # Connecting Wazuh
 
-AI SOC Simulator reads alerts from a Wazuh installation that you set up and manage yourself. It never
+Wazuh is optional. When you connect it, AI SOC Simulator reads alerts from a Wazuh installation that you set up and manage yourself. It never
 installs, configures or changes Wazuh.
 
 ## Do I need the Wazuh server?
 
-Yes, for exercises that use Wazuh. The agent only collects logs. The server applies the rules and
+Only for exercises that use Wazuh. In that case the agent alone is not enough. The agent only collects logs. The server applies the rules and
 creates the alerts, and the indexer only stores them. An agent and an indexer without a server
 produce no alerts.
 
-Without Wazuh you can still use scenarios marked "Synthetic telemetry".
+Without Wazuh you can use every scenario marked "Local telemetry" or "Synthetic telemetry". Only
+"Suspicious SSH logins" and the SOC Dashboard still need Wazuh.
 
 ## Which version to install
 
@@ -93,7 +94,8 @@ not a live connection monitor.
 
 ## Prepare this computer for exercises
 
-Two scenarios act on this computer and need a Wazuh agent here that reports to your server. The
+Two scenarios act on this computer. With Wazuh telemetry, they need a Wazuh agent here that reports
+to your server. The
 application never changes your Wazuh settings, so these steps are yours.
 
 - **Suspicious SSH logins:** the SSH server is running, and the agent reads its log.
@@ -111,7 +113,8 @@ application never changes your Wazuh settings, so these steps are yours.
 Then open Integrations and choose the agent of this computer under "This computer". An exercise only
 starts while that agent is active.
 
-The third scenario uses synthetic records and needs neither.
+"Unexpected file changes" needs none of this with local telemetry, which is its default. The other
+scenarios use synthetic records.
 
 ## Passwords
 

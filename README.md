@@ -6,16 +6,16 @@ An open-source, local-first AI-powered Security Operations Center (SOC) training
 
 AI SOC Simulator is a standalone desktop application that allows cybersecurity learners and SOC analysts to practise detecting, investigating, and responding to simulated cyber threats.
 
-The application connects to an independently installed Wazuh deployment. AI-powered attacker agents execute controlled security scenarios against an authorised local Linux environment. Wazuh collects endpoint telemetry and generates alerts. The user investigates those alerts through the simulator's SOC dashboard.
+AI-powered attacker agents execute controlled security scenarios against an authorised local Linux environment. The application detects the activity itself (local telemetry), or it connects to an independently installed Wazuh deployment that collects endpoint telemetry and generates alerts. Wazuh is optional. The user investigates those alerts through the simulator's SOC dashboard.
 
 After the exercise, the system compares the analyst's investigation with the scenario's predefined ground truth and generates an objective performance report.
 
 ## Core Concept
 
-1. The user connects an existing Wazuh installation.
-2. The user selects a security scenario.
+1. The user selects a security scenario.
+2. The user chooses local telemetry, or connects an existing Wazuh installation.
 3. AI agents plan and execute controlled attack simulations.
-4. Wazuh collects relevant telemetry and generates alerts.
+4. The application or Wazuh detects the activity and generates alerts.
 5. The user investigates the alerts as a SOC analyst.
 6. The simulator evaluates the investigation against the scenario's ground truth.
 7. The user receives a score, feedback, and recommendations.
@@ -27,10 +27,10 @@ After the exercise, the system compares the analyst's investigation with the sce
 - No Docker requirement.
 - No mandatory virtual machines.
 - No automatic Wazuh installation or management.
-- Existing Wazuh installation is connected by the user.
+- Wazuh is optional. An existing installation is connected by the user.
 - AI agents operate through restricted, predefined actions.
 - No unrestricted AI terminal or shell access.
-- Native endpoint telemetry and synthetic telemetry are clearly separated.
+- Local, Wazuh and synthetic telemetry are clearly labelled and separated.
 - Evaluation is based on actual scenario ground truth.
 - Safe, authorised, and controlled simulations only.
 
@@ -64,7 +64,7 @@ Version 0.1.0, an early release. All phases of `IMPLEMENTATION_ROADMAP.md` are b
 
 - **Phase 1, foundation:** complete.
 - **Phase 2, Wazuh integration:** implemented for Wazuh 4.x and tested against a simulated server. It has **not been verified against a real Wazuh installation yet**.
-- **Phase 3, scenarios:** complete. Five built-in scenarios. Three of them work without Wazuh.
+- **Phase 3, scenarios:** complete. Five built-in scenarios. In version 0.1.0, three of them work without Wazuh.
 - **Phase 4, simulation engine:** implemented. Exercises can be started, paused and stopped. The actions were tested with a private SSH server and temporary folders, **not yet with a real Wazuh agent**.
 - **Phase 5, alert correlation:** implemented and tested against a simulated server, **not yet with real alerts**.
 - **Phase 6, investigations:** complete. Mark evidence, write notes, answer the questions and submit.
@@ -73,6 +73,7 @@ Version 0.1.0, an early release. All phases of `IMPLEMENTATION_ROADMAP.md` are b
 - **Phase 9, reports and history:** complete. Every submitted investigation has a report that can be printed or downloaded as Markdown or JSON, and the performance view shows how your scores develop.
 - **Phase 10, testing and hardening:** complete. Failures of the disk, the database and remote servers are tested, and so is the real application process. What still needs real systems is listed in `docs/release-checklist.md`.
 - **Phase 11, packaging:** complete. An installable Linux release, tested on Fedora 43 and Ubuntu 24.04. Version 0.1.0 is the first release.
+- **After 0.1.0, local telemetry:** in development. The application detects file changes itself, so four of the five scenarios work without Wazuh. SSH logins still need it.
 
 ## Getting Started
 
@@ -127,9 +128,9 @@ See `docs/wazuh.md` for which Wazuh version to install and how to connect it, an
 
 ## Development Philosophy
 
-Build a working product incrementally. Prioritise a reliable Wazuh connection, controlled simulation execution, accurate alert correlation, and meaningful analyst evaluation before adding advanced AI capabilities.
+Build a working product incrementally. Prioritise reliable telemetry, controlled simulation execution, accurate alert correlation, and meaningful analyst evaluation before adding advanced AI capabilities.
 
-Do not build a mock dashboard that only displays invented alerts. The application must distinguish real Wazuh evidence from synthetic training data.
+Do not build a mock dashboard that only displays invented alerts. The application must distinguish real evidence, from Wazuh or detected locally, from synthetic training data.
 
 ## Licence
 

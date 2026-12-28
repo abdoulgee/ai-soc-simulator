@@ -31,6 +31,7 @@ const ACTION: SimulationAction = {
 const SYNTHETIC = makeScenario({
   id: "account",
   telemetry_mode: "synthetic",
+  telemetry_sources: [],
   requires_wazuh: false,
   permitted_actions: [],
   maximum_actions: 0,
@@ -41,6 +42,12 @@ beforeEach(() => {
   backend.checks = { manager: PASSED, indexer: PASSED };
   backend.endpoint = { id: "001", name: "test-host" };
 });
+
+/** The history on the scenario page also says "Running" for a moment. */
+async function expectRunningExercise() {
+  expect(await screen.findByRole("button", { name: "Pause" })).toBeVisible();
+  expect(screen.getByText("Running")).toBeVisible();
+}
 
 const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 
@@ -55,11 +62,12 @@ test("local activity starts only after confirmation", async () => {
   expect(lastRequest("POST", "/exercises")).toBeUndefined();
 
   await userEvent.click(dialog.getByRole("button", { name: "Allow and start" }));
-  expect(await screen.findByText("Running")).toBeVisible();
+  await expectRunningExercise();
   expect(lastRequest("POST", "/exercises")?.body).toEqual({
     scenario_id: "ssh",
     approval_mode: "manual",
     planned_by: "scenario",
+    telemetry_source: "wazuh",
   });
   expect(lastRequest("POST", "/exercises/ex-1/start")?.body).toEqual({
     confirm_local_activity: true,
@@ -86,7 +94,7 @@ test("a synthetic exercise starts directly", async () => {
   backend.checks = { manager: NOT_CONFIGURED, indexer: NOT_CONFIGURED };
   renderApp("/scenarios/account");
   await click("Start exercise");
-  expect(await screen.findByText("Running")).toBeVisible();
+  await expectRunningExercise();
   expect(lastRequest("POST", "/exercises/ex-1/start")?.body).toEqual({
     confirm_local_activity: false,
   });
@@ -154,6 +162,7 @@ test("every synthetic record is labelled", async () => {
   backend.exercises = [
     makeExercise({
       telemetry_mode: "synthetic",
+      telemetry_source: null,
       planned_actions: 0,
       synthetic_records: ["a", "b"].map((id) => ({
         origin: "synthetic",
@@ -250,4 +259,68 @@ test("a finished search is repeated only on request", async () => {
   expect(lastRequest("POST", "/exercises/ex-1/alerts/refresh")).toBeUndefined();
   await click("Search again");
   await waitFor(() => expect(lastRequest("POST", "/exercises/ex-1/alerts/refresh")).toBeDefined());
+});
+
+test("local telemetry is the default and needs no Wazuh", async () => {
+  backend.scenarios = [makeScenario({ telemetry_sources: ["local", "wazuh"] })];
+  backend.checks = { manager: NOT_CONFIGURED, indexer: NOT_CONFIGURED };
+  renderApp("/scenarios/ssh");
+  const start = await screen.findByRole("button", { name: "Start exercise" });
+  expect(screen.getByLabelText(/Local telemetry/)).toBeChecked();
+  await userEvent.click(screen.getByLabelText(/Wazuh telemetry/));
+  expect(await screen.findByText(/Both Wazuh connections must pass/)).toBeVisible();
+  expect(start).toBeDisabled();
+
+  await userEvent.click(screen.getByLabelText(/Local telemetry/));
+  await userEvent.click(start);
+  await click("Allow and start");
+  await expectRunningExercise();
+  expect(lastRequest("POST", "/exercises")?.body).toMatchObject({ telemetry_source: "local" });
+});
+
+const LOCAL = {
+  id: 3,
+  alert: {
+    ...makeAlert(1, "medium", 0),
+    origin: "local" as const,
+    index: "local",
+    rule: {
+      ...makeAlert(1, "medium", 0).rule,
+      id: "local-file-modified",
+      level: null,
+      description: "File content changed.",
+    },
+    agent: { id: null, name: "my-laptop", ip: null },
+    location: "/data/training-files/a.txt",
+  },
+  confidence: "high" as const,
+  reasons: ["same_endpoint" as const, "names_activity" as const],
+};
+
+test("local alerts are never presented as Wazuh alerts", async () => {
+  backend.exercises = [makeExercise({ telemetry_source: "local" })];
+  backend.exerciseAlerts = makeExerciseAlerts({
+    origin: "local",
+    agent_id: null,
+    agent_name: null,
+    is_complete: false,
+    items: [LOCAL],
+  });
+  renderApp("/exercises/ex-1");
+  expect(await screen.findByText(/They do not come from Wazuh/)).toBeVisible();
+  const panel = within(screen.getByRole("region", { name: "Local alerts" }));
+  expect(panel.getByText("/data/training-files/a.txt")).toBeVisible();
+  expect(panel.getByText(/could not watch the whole time/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Search again" })).not.toBeInTheDocument();
+
+  await click("File content changed.");
+  expect(screen.getByText("It was detected on this computer.")).toBeVisible();
+  expect(screen.getByText("my-laptop")).toBeVisible();
+  // Once in the overview of the exercise and once in the open alert.
+  expect(screen.getAllByText("Local telemetry")).toHaveLength(2);
+  expect(screen.queryByText("Wazuh telemetry")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("checkbox", { name: /File content changed/ }));
+  expect(await screen.findByText("(Local)")).toBeVisible();
+  expect(lastRequest("POST", "/exercises/ex-1/alerts/refresh")).toBeUndefined();
 });

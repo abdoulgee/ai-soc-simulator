@@ -6,7 +6,7 @@ from app.core.exceptions import AppError
 from app.engine.exercise_store import ExerciseStore
 from app.engine.orchestrator import ExerciseOrchestrator
 from app.engine.scenario_registry import ScenarioRegistry
-from app.engine.scenario_schema import Scenario
+from app.engine.scenario_schema import Scenario, TelemetrySource
 from app.schemas.exercises import ExerciseDetail, ExerciseInput, ExerciseSummary
 from app.services.ai import AiService
 from app.services.wazuh import WazuhService
@@ -46,13 +46,17 @@ class ExerciseService:
                 )
             await self._ai.require_ready()
         exercise_id = await run_in_threadpool(
-            self._store.create, scenario, data.approval_mode, data.planned_by
+            self._store.create,
+            scenario,
+            data.approval_mode,
+            data.planned_by,
+            _choose_source(scenario, data.telemetry_source),
         )
         return await self.get(exercise_id)
 
     async def start(self, exercise_id: str, confirmed: bool) -> ExerciseDetail:
         exercise = await self.get(exercise_id)
-        if exercise.telemetry_mode != "synthetic":
+        if exercise.telemetry_source == "wazuh":
             checks = await run_in_threadpool(self._wazuh.checks)
             if any(check.state != "check_passed" for check in checks.values()):
                 # Without Wazuh the activity would happen, but nobody could investigate it.
@@ -92,3 +96,16 @@ class ExerciseService:
     async def decide(self, exercise_id: str, action_id: int, approve: bool) -> ExerciseDetail:
         await self._orchestrator.decide(exercise_id, action_id, approve)
         return await self.get(exercise_id)
+
+
+def _choose_source(scenario: Scenario, wanted: TelemetrySource | None) -> TelemetrySource | None:
+    possible = scenario.telemetry_sources
+    if wanted is None:
+        return possible[0] if possible else None
+    if wanted not in possible:
+        raise AppError(
+            "telemetry_source_not_supported",
+            f"This scenario cannot use {'Wazuh' if wanted == 'wazuh' else 'local'} telemetry.",
+            422,
+        )
+    return wanted

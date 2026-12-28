@@ -8,23 +8,29 @@ import { SeverityBadge } from "@/features/alerts/SeverityBadge";
 import { EvidenceCheckbox, type EvidenceMarks } from "@/features/exercises/EvidenceCheckbox";
 import { CONFIDENCES, REASONS } from "@/features/exercises/labels";
 import { useExerciseAlerts, useSearchAlertsAgain } from "@/features/exercises/queries";
-import type { ExerciseAlerts, RelatedAlert } from "@/types/api";
+import type { ExerciseAlerts, RelatedAlert, TelemetrySource } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
 
 const keyOf = ({ alert }: RelatedAlert) => `${alert.index}/${alert.document_id}`;
 
+const TITLES: Record<TelemetrySource, string> = {
+  local: "Local alerts",
+  wazuh: "Related Wazuh alerts",
+};
+
 interface TableProps {
+  source: TelemetrySource;
   items: RelatedAlert[];
   selected: string | undefined;
   onSelect: (key: string) => void;
   marks?: EvidenceMarks;
 }
 
-function AlertRows({ items, selected, onSelect, marks }: TableProps) {
+function AlertRows({ source, items, selected, onSelect, marks }: TableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left">
-        <caption className="sr-only">Wazuh alerts related to this exercise</caption>
+        <caption className="sr-only">{TITLES[source]}</caption>
         <thead className="border-b border-line text-muted">
           <tr>
             {marks && (
@@ -53,7 +59,7 @@ function AlertRows({ items, selected, onSelect, marks }: TableProps) {
                   <td className="px-4 py-2" onClick={(event) => event.stopPropagation()}>
                     <EvidenceCheckbox
                       marks={marks}
-                      source="wazuh"
+                      source={source}
                       id={String(item.id)}
                       label={`${alert.rule.description ?? "Alert"}, ${alert.timestamp ? formatDateTime(alert.timestamp) : "unknown time"}`}
                     />
@@ -65,12 +71,19 @@ function AlertRows({ items, selected, onSelect, marks }: TableProps) {
                 <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap">
                   {alert.timestamp ? formatDateTime(alert.timestamp) : "Unknown"}
                 </td>
-                <td className="px-4 py-2 font-mono text-[13px]">{alert.rule.id ?? "–"}</td>
+                <td className="px-4 py-2 font-mono text-[13px] whitespace-nowrap">
+                  {alert.rule.id ?? "–"}
+                </td>
                 <td className="w-full min-w-56 px-4 py-2">
                   {/* The button makes the row reachable by keyboard. */}
                   <button type="button" aria-expanded={isSelected} className="text-left">
                     {alert.rule.description ?? "No description"}
                   </button>
+                  {source === "local" && alert.location && (
+                    <span className="mt-1 block font-mono text-xs wrap-anywhere text-muted">
+                      {alert.location}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2">{CONFIDENCES[confidence]}</td>
               </tr>
@@ -83,6 +96,15 @@ function AlertRows({ items, selected, onSelect, marks }: TableProps) {
 }
 
 function Empty({ alerts }: { alerts: ExerciseAlerts }) {
+  if (alerts.origin === "local") {
+    return (
+      <p className="p-4">
+        {alerts.is_open
+          ? "No alerts yet. New ones appear here while the exercise runs."
+          : "Nothing was detected while the exercise ran."}
+      </p>
+    );
+  }
   return (
     <div className="space-y-1 p-4">
       <p>{alerts.is_open ? "No related alerts yet." : "No related alerts were found."}</p>
@@ -97,17 +119,18 @@ function Empty({ alerts }: { alerts: ExerciseAlerts }) {
 
 interface Props {
   exerciseId: string;
+  source: TelemetrySource;
   marks?: EvidenceMarks;
 }
 
-export function RelatedAlerts({ exerciseId, marks }: Props) {
+export function RelatedAlerts({ exerciseId, source, marks }: Props) {
   const search = useExerciseAlerts(exerciseId);
   const again = useSearchAlertsAgain(exerciseId);
   const [selected, setSelected] = useState<string>();
 
   if (!search.data) {
     return (
-      <Panel title="Related Wazuh alerts">
+      <Panel title={TITLES[source]}>
         <div className="p-4">
           {search.isError ? (
             <ErrorState
@@ -118,7 +141,7 @@ export function RelatedAlerts({ exerciseId, marks }: Props) {
             />
           ) : (
             <p role="status" className="text-muted">
-              Searching for alerts…
+              Loading alerts…
             </p>
           )}
         </div>
@@ -127,27 +150,35 @@ export function RelatedAlerts({ exerciseId, marks }: Props) {
   }
 
   const { alerts } = search.data;
+  const isLocal = source === "local";
   const error = again.error ?? search.data.error ?? search.error;
   const open = alerts.items.find((item) => keyOf(item) === selected);
   return (
     <div className="space-y-4">
-      <Panel title="Related Wazuh alerts">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-          <p className="text-muted">
-            From agent {alerts.agent_name ?? alerts.agent_id}.{" "}
-            {alerts.checked_at
-              ? `Last searched ${formatDateTime(alerts.checked_at)}.`
-              : "Not searched yet."}
+      <Panel title={TITLES[source]}>
+        {isLocal ? (
+          <p className="border-b border-line px-4 py-3 text-muted">
+            Real changes on this computer, detected by this application. They do not come from
+            Wazuh.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to="/soc" className="underline underline-offset-2">
-              All alerts
-            </Link>
-            <Button onClick={() => again.mutate()} disabled={again.isPending}>
-              {again.isPending ? "Searching…" : "Search again"}
-            </Button>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <p className="text-muted">
+              From agent {alerts.agent_name ?? alerts.agent_id}.{" "}
+              {alerts.checked_at
+                ? `Last searched ${formatDateTime(alerts.checked_at)}.`
+                : "Not searched yet."}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link to="/soc" className="underline underline-offset-2">
+                All alerts
+              </Link>
+              <Button onClick={() => again.mutate()} disabled={again.isPending}>
+                {again.isPending ? "Searching…" : "Search again"}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
         {error && (
           <p role="alert" className="border-b border-line px-4 py-3">
             <span className="font-medium text-critical">The last search failed.</span>{" "}
@@ -156,11 +187,14 @@ export function RelatedAlerts({ exerciseId, marks }: Props) {
         )}
         {!alerts.is_complete && (
           <p className="border-b border-line px-4 py-3">
-            This computer produced too many alerts to check them all. Later ones may be missing.
+            {isLocal
+              ? "This application could not watch the whole time. Some changes may be missing."
+              : "This computer produced too many alerts to check them all. Later ones may be missing."}
           </p>
         )}
         {alerts.items.length > 0 ? (
           <AlertRows
+            source={source}
             items={alerts.items}
             selected={selected}
             marks={marks}
@@ -175,7 +209,11 @@ export function RelatedAlerts({ exerciseId, marks }: Props) {
           <Panel title={`Why this alert is related: ${CONFIDENCES[open.confidence]} match`}>
             <ul className="list-disc space-y-1 p-4 pl-9 marker:text-muted">
               {open.reasons.map((reason) => (
-                <li key={reason}>{REASONS[reason]}</li>
+                <li key={reason}>
+                  {isLocal && reason === "same_endpoint"
+                    ? "It was detected on this computer."
+                    : REASONS[reason]}
+                </li>
               ))}
             </ul>
           </Panel>

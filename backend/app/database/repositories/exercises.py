@@ -58,6 +58,7 @@ class ExerciseRepository:
                     scenario["category"].as_string().label("category"),
                     scenario["difficulty"].as_string().label("difficulty"),
                     scenario["telemetry_mode"].as_string().label("telemetry_mode"),
+                    Exercise.telemetry_source,
                     Exercise.started_at,
                     Investigation.submitted_at,
                     Evaluation.score,

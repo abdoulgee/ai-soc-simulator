@@ -9,6 +9,7 @@ from app.database.repositories.exercises import ExerciseRepository
 from app.engine.action_catalog import ActionCatalogue
 from app.engine.scenario_schema import ChoiceTask, Scenario
 from app.schemas.ai import Coaching
+from app.schemas.exercises import telemetry_source
 from app.schemas.investigations import Note
 from app.schemas.reports import (
     Report,
@@ -65,6 +66,7 @@ class ReportService:
                 category=scenario.category,
                 difficulty=scenario.difficulty,
                 telemetry_mode=scenario.telemetry_mode,
+                telemetry_source=telemetry_source(exercise),
                 started_at=exercise.started_at,
                 submitted_at=submitted_at,
                 duration_seconds=int((submitted_at - exercise.started_at).total_seconds()),
