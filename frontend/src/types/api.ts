@@ -192,6 +192,8 @@ export interface ExerciseSummary {
   ended_at: string | null;
   end_message: string | null;
   investigation_status: InvestigationStatus;
+  /** Null until the investigation is submitted and scored. */
+  score: number | null;
 }
 
 export interface SimulationAction {
@@ -297,4 +299,55 @@ export interface Investigation extends InvestigationWork {
 export interface InvestigationInput extends Omit<InvestigationWork, "notes"> {
   revision: number;
   notes: Omit<Note, "created_at">[];
+}
+
+export type PerformanceLevel = "excellent" | "good" | "developing" | "beginning";
+export type ScoreCategory =
+  | "threat_identification"
+  | "evidence_collection"
+  | "event_correlation"
+  | "attack_technique"
+  | "impact_assessment"
+  | "completeness"
+  | "response"
+  | "report_quality";
+
+export interface Finding {
+  id: string;
+  category: ScoreCategory;
+  importance: "critical" | "required" | "optional";
+  outcome: "correct" | "missed" | "incorrect";
+  points: number;
+  possible: number;
+  question: string;
+  given: string[];
+  expected: string[];
+  note: string | null;
+  explanation: string;
+}
+
+export interface Evaluation {
+  rules_version: number;
+  score: number;
+  level: PerformanceLevel;
+  level_is_limited: boolean;
+  /** Before penalties. */
+  findings_points: number;
+  summary: string;
+  categories: { category: ScoreCategory; points: number; possible: number }[];
+  findings: Finding[];
+  penalties: { question: string; answer: string; points: number; reason: string }[];
+  coverage: {
+    description: string;
+    records: {
+      source: EvidenceSource;
+      id: string;
+      label: string;
+      time: string;
+      is_marked: boolean;
+    }[];
+  }[];
+  other_marked_records: number;
+  recommendations: { category: ScoreCategory; lost_points: number; text: string }[];
+  evaluated_at: string;
 }

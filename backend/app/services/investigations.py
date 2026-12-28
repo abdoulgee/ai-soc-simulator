@@ -20,6 +20,7 @@ from app.schemas.investigations import (
     investigation_status,
 )
 from app.schemas.scenarios import TaskOutput
+from app.services.evaluations import store_evaluation
 
 
 class InvestigationService:
@@ -77,7 +78,7 @@ class InvestigationService:
             AuditRepository(session).record(
                 "investigation.submitted", exercise=exercise_id, revision=row.revision
             )
-            session.flush()
+            store_evaluation(session, exercise, row)
             return _output(exercise)
 
 

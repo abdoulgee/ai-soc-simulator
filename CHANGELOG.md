@@ -24,3 +24,5 @@
   submission.
 - Two more scenarios that work without Wazuh: files changed on a web server, and unusual network
   connections.
+- Deterministic scoring of submitted investigations: score, level, points by category, findings,
+  penalties, evidence coverage, what really happened, and advice.

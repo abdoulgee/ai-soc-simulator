@@ -22,6 +22,15 @@ export function useInvestigation(exerciseId: string) {
   });
 }
 
+/** Exists only after submission, and never changes. */
+export function useEvaluation(exerciseId: string) {
+  return useQuery({
+    queryKey: ["exercises", exerciseId, "evaluation"],
+    queryFn: ({ signal }) => api.evaluation(exerciseId, signal),
+    staleTime: Infinity,
+  });
+}
+
 /** Must be used only with data that was loaded after the page was opened. */
 export function useDraft(exerciseId: string, initial: Investigation) {
   const client = useQueryClient();

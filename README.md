@@ -68,7 +68,8 @@ Early development, following `IMPLEMENTATION_ROADMAP.md`.
 - **Phase 4, simulation engine:** implemented. Exercises can be started, paused and stopped. The actions were tested with a private SSH server and temporary folders, **not yet with a real Wazuh agent**.
 - **Phase 5, alert correlation:** implemented and tested against a simulated server, **not yet with real alerts**.
 - **Phase 6, investigations:** complete. Mark evidence, write notes, answer the questions and submit.
-- Scoring, reports and AI are **not implemented yet**, and the application says so in those sections.
+- **Phase 7, evaluation:** complete. A submitted investigation gets a score out of 100 by fixed rules, with correct and missed findings, an explanation and advice.
+- Reports and AI are **not implemented yet**, and the application says so in those sections.
 
 ## Getting Started
 

@@ -6,7 +6,6 @@ import type { DraftSaver } from "@/features/investigations/draft-saver";
 import { isAnswered } from "@/features/investigations/Findings";
 import { useSubmitInvestigation } from "@/features/investigations/queries";
 import type { ExerciseStatus, InvestigationWork, ScenarioTask } from "@/types/api";
-import { formatDateTime } from "@/utils/format";
 
 function describeAnswer(task: ScenarioTask, work: InvestigationWork): string {
   const answer = work.answers[task.id];
@@ -33,10 +32,9 @@ interface Props {
   tasks: ScenarioTask[];
   work: InvestigationWork;
   saver: DraftSaver;
-  submittedAt: string | null;
 }
 
-export function Submission({ exerciseId, status, tasks, work, saver, submittedAt }: Props) {
+export function Submission({ exerciseId, status, tasks, work, saver }: Props) {
   const [isConfirming, setIsConfirming] = useState(false);
   const submit = useSubmitInvestigation(exerciseId, saver);
   const open = tasks.filter((task) => !isAnswered(work.answers[task.id])).length;
@@ -70,34 +68,25 @@ export function Submission({ exerciseId, status, tasks, work, saver, submittedAt
       </Panel>
       <Panel title="Submit">
         <div className="space-y-3 p-4">
-          {submittedAt ? (
-            <>
-              <p>Submitted {formatDateTime(submittedAt)}. Your work can no longer be changed.</p>
-              <p className="text-muted">Scoring is planned for phase 7 of the roadmap.</p>
-            </>
-          ) : (
-            <>
-              {missing.length > 0 && (
-                <ul className="list-disc space-y-1 pl-5 marker:text-muted">
-                  {missing.map((text) => (
-                    <li key={text}>{text}</li>
-                  ))}
-                </ul>
-              )}
-              {blocker && <p className="max-w-prose text-muted">{blocker}</p>}
-              {submit.isError && (
-                <p role="alert" className="text-critical">
-                  Not submitted. {submit.error.message}
-                </p>
-              )}
-              <Button
-                disabled={blocker !== null || submit.isPending}
-                onClick={() => setIsConfirming(true)}
-              >
-                {submit.isPending ? "Submitting…" : "Submit investigation"}
-              </Button>
-            </>
+          {missing.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5 marker:text-muted">
+              {missing.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
           )}
+          {blocker && <p className="max-w-prose text-muted">{blocker}</p>}
+          {submit.isError && (
+            <p role="alert" className="text-critical">
+              Not submitted. {submit.error.message}
+            </p>
+          )}
+          <Button
+            disabled={blocker !== null || submit.isPending}
+            onClick={() => setIsConfirming(true)}
+          >
+            {submit.isPending ? "Submitting…" : "Submit investigation"}
+          </Button>
         </div>
       </Panel>
       {isConfirming && (
@@ -109,7 +98,8 @@ export function Submission({ exerciseId, status, tasks, work, saver, submittedAt
                 <p key={text}>{text}</p>
               ))}
               <p className={missing.length ? "mt-2" : ""}>
-                Submitting is final. You cannot change your work afterwards.
+                Submitting is final. You cannot change your work afterwards. You then see your score
+                and the correct answers.
               </p>
             </>
           }
